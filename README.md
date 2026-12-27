@@ -2,49 +2,70 @@
 
 🇺🇦 [Українська версія](README.uk.md)
 
-Real-time speech-to-speech translation for macOS (Apple Silicon): the
-audio of any app (YouTube, VLC, Zoom, a browser…) is captured,
-transcribed, translated and spoken back — locally, with no cloud API
-keys.
+A menu-bar app for macOS (Apple Silicon) that translates the audio of any
+app into another language and **speaks the translation out loud** — in
+real time, on-device, with no cloud API keys.
 
-```
-capture → VAD → STT (Whisper) → translation → TTS → speakers
-```
+You watch a YouTube video, a lecture, a Zoom call — S2STranslator hears
+it, understands the language, translates it, and a voice reads it to
+you, a couple of seconds behind the original. The original stays muted
+by default, so you never hear both at once.
 
-End-to-end latency: about 1.5–3 s. The original is muted by default;
-the voice speaks the translation.
+## Why this exists
 
-## Use the native app
+On 26 December 2026 I surveyed what already exists for macOS: there was
+**no ready-made open-source tool** that takes the audio of any app and
+speaks a translation. There were subtitles (text only) and cloud
+dubbing (Gemini, API key required). S2STranslator is the missing piece:
+capture → voice recognition → translation → voice, entirely locally.
 
-Build it once:
+## What it can do
+
+- **Real-time, hands-off.** Runs from the menu bar; start/stop with the
+  ⌥⌘T hotkey. End-to-end latency is about **1.5–3 s** (measured 1.4–2.4 s).
+- **Detects the language by itself.** WhisperKit recognizes speech in
+  ~99 languages and figures out which one is playing — no need to tell
+  it in advance. Pin a source language if you prefer.
+- **Pick what to translate.** Choose one app (YouTube, VLC, Zoom…) or
+  capture all system audio. No virtual audio driver needed — capture
+  uses Core Audio Taps (macOS 14.2+), with ScreenCaptureKit as fallback.
+- **Translates on-device.** Apple Translation framework, fully offline.
+  Target language **Auto** follows your system language when its pack
+  is installed (otherwise Russian, then Ukrainian); manually you can
+  pick any language with a translation pack and a voice.
+- **Speaks the translation.** Two voice engines: Piper (neural voices,
+  like the ones used in the Python MVP) or the system AVSpeech voices.
+  Auto-speed adapts the voice to the length of each phrase so it keeps
+  up with the original.
+- **Mixer.** Sliders for master / source / translation gain. The
+  original is muted by default (`source: 0.0`); raise it only if you
+  want to hear both.
+- **Local-first, nothing bundled.** Models, translation packs and
+  voices download from inside the app on first use; the app ships code
+  only. No Python, no Ollama, no cloud keys.
+- **Runs in 9 UI languages** (en, uk, ru, de, fr, es, pt, zh-Hans, ja),
+  optional launch at login, onboarding that walks through permissions
+  with deep-links into System Settings.
+
+## Install
+
+Requires macOS 15+, Apple Silicon, Xcode.
 
 ```bash
 cd native
-brew install espeak-ng
-./scripts/fetch_onnxruntime.sh
-./scripts/build_app.sh        # → /Applications/S2STranslator.app
+brew install espeak-ng          # phonemization for Piper voices
+./scripts/fetch_onnxruntime.sh  # ONNX Runtime 1.32 (Piper inference)
+./scripts/build_app.sh          # xcodegen → xcodebuild → /Applications
 ```
 
-Then launch it and grant **Screen Recording & System Audio** in System
-Settings (two lists on macOS 26). Models, translation packs and voices
-download from inside the app on first use.
+On first launch, grant **Screen Recording & System Audio** in System
+Settings (two lists on macOS 26) — the app explains what it needs and
+links straight there. Then pick an app, pick a target language, and
+press Start.
 
-Target language: **Auto** follows the system language when its pack is
-installed (otherwise `ru`, then `uk`); manual selection offers any
-language with a translation pack and a voice. Config lives at
+Config lives at
 `~/Library/Application Support/S2STranslator/config.yaml` and is edited
 from the app's Settings.
-
-## Use the Python MVP
-
-```bash
-cd mvp
-python3.14 -m venv .venv && .venv/bin/pip install -e '.[audio,stt,mt,tts,dev]'
-.venv/bin/python -m s2st --config config.example.yaml --check
-```
-
-The MVP needs BlackHole (virtual audio device) and targets only `ru` /
-`uk`. Run it with `--run`.
 
 ## License
 
