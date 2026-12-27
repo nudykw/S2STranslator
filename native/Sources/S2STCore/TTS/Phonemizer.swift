@@ -13,9 +13,17 @@ public final class PiperPhonemizer: @unchecked Sendable {
         }
     }
 
-    /// `espeak-ng-data` directory. Default: Homebrew's espeak-ng install
-    /// (the app is built against it); later it is copied into the app bundle.
-    public static let defaultDataDir = "/opt/homebrew/share/espeak-ng-data"
+    /// `espeak-ng-data` directory. Prefer a copy bundled inside the app
+    /// (`Contents/Resources/espeak-ng-data`, see scripts/build_app.sh);
+    /// fall back to Homebrew's espeak-ng install for CLI/debug builds.
+    public static let defaultDataDir: String = {
+        if let bundled = Bundle.main.resourceURL?
+            .appendingPathComponent("espeak-ng-data").path,
+            FileManager.default.fileExists(atPath: bundled + "/ru_dict") {
+            return bundled
+        }
+        return "/opt/homebrew/share/espeak-ng-data"
+    }()
 
     public init(dataDir: String = PiperPhonemizer.defaultDataDir) throws {
         guard cpiper_espeak_initialize(dataDir) else {

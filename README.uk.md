@@ -50,11 +50,23 @@ open-source-інструменту**, який бере аудіо будь-як
 
 ## Встановлення
 
-Потрібно: macOS 15+, Apple Silicon, Xcode.
+Потрібно: macOS 15+, Apple Silicon і Xcode. Встановіть Xcode з Mac
+App Store (безкоштовно, потрібен Apple ID) або через Homebrew:
+
+```bash
+brew install --cask xcode        # завантаження ~15 ГБ
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+sudo xcodebuild -license accept  # лише перший запуск
+sudo xcodebuild -runFirstLaunch  # лише перший запуск
+```
+
+(Лише Command Line Tools замало — збірці потрібен повний Xcode.)
+
+Далі:
 
 ```bash
 cd native
-brew install espeak-ng          # фонемізація для голосів Piper
+brew install espeak-ng xcodegen  # фонемізація для голосів Piper + генератор проєкту
 ./scripts/fetch_onnxruntime.sh  # ONNX Runtime 1.32 (інференс Piper)
 ./scripts/build_app.sh          # xcodegen → xcodebuild → /Applications
 ```

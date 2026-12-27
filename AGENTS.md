@@ -62,6 +62,13 @@ swift test
 ./scripts/build_app.sh          # xcodegen → xcodebuild → sign → /Applications
 ```
 
+## Publishing rule (hard)
+
+**Never `git push` or create a GitHub release without the user's
+explicit confirmation.** Local commits and file changes are fine;
+publishing is not. This applies to `gh repo create`, `git push`,
+`git tag` for releases, and `gh release create`.
+
 ## Conventions
 
 - **Code is English only** — file/function/variable names, comments,

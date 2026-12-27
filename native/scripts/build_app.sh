@@ -39,6 +39,37 @@ sleep 1
 rm -rf "$DEST"
 cp -R "$APP" "$DEST"
 
+# Bundle runtime dependencies so the .app works without Homebrew ONNX
+# Runtime / espeak-ng on the target machine. The debug dylib already has
+# @executable_path/../Frameworks in its rpath; only the absolute
+# install names of espeak-ng / pcaudiolib need rewriting to @rpath.
+bundle_dependencies() {
+  local dest="$1"
+  local frameworks="$dest/Contents/Frameworks"
+  local debug_dylib="$dest/Contents/MacOS/S2STranslator.debug.dylib"
+  local brew_prefix
+  brew_prefix="$(brew --prefix espeak-ng)"
+  mkdir -p "$frameworks" "$dest/Contents/Resources"
+
+  # ONNX Runtime: install name is already @rpath/libonnxruntime.1.dylib.
+  cp "$ROOT/Vendor/onnxruntime/lib/libonnxruntime.dylib" "$frameworks/libonnxruntime.1.dylib"
+
+  # espeak-ng + its pcaudiolib dependency: absolute install names → @rpath.
+  cp "$brew_prefix/lib/libespeak-ng.1.dylib" "$frameworks/libespeak-ng.1.dylib"
+  install_name_tool -id @rpath/libespeak-ng.1.dylib "$frameworks/libespeak-ng.1.dylib"
+  install_name_tool -change "$brew_prefix/lib/libespeak-ng.1.dylib" @rpath/libespeak-ng.1.dylib "$debug_dylib"
+
+  local pcaudio_prefix
+  pcaudio_prefix="$(brew --prefix pcaudiolib)"
+  cp "$pcaudio_prefix/lib/libpcaudio.0.dylib" "$frameworks/libpcaudio.0.dylib"
+  install_name_tool -id @rpath/libpcaudio.0.dylib "$frameworks/libpcaudio.0.dylib"
+  install_name_tool -change "$pcaudio_prefix/lib/libpcaudio.0.dylib" @rpath/libpcaudio.0.dylib "$frameworks/libespeak-ng.1.dylib"
+
+  # espeak-ng-data (dereference the Homebrew symlink).
+  cp -RL "$brew_prefix/share/espeak-ng-data" "$dest/Contents/Resources/espeak-ng-data"
+}
+bundle_dependencies "$DEST"
+
 if [ -f "$KEYCHAIN" ]; then
   security unlock-keychain -p s2st "$KEYCHAIN"
   codesign --force --deep --sign "$IDENTITY" --keychain "$KEYCHAIN" "$DEST"

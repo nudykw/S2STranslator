@@ -49,11 +49,23 @@ capture → voice recognition → translation → voice, entirely locally.
 
 ## Install
 
-Requires macOS 15+, Apple Silicon, Xcode.
+Requires macOS 15+, Apple Silicon, and Xcode. Install Xcode from the
+Mac App Store (free, Apple ID required) or with Homebrew:
+
+```bash
+brew install --cask xcode        # ~15 GB download
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+sudo xcodebuild -license accept  # first launch only
+sudo xcodebuild -runFirstLaunch  # first launch only
+```
+
+(Command Line Tools alone are not enough — the build needs full Xcode.)
+
+Then:
 
 ```bash
 cd native
-brew install espeak-ng          # phonemization for Piper voices
+brew install espeak-ng xcodegen  # phonemization for Piper + project generator
 ./scripts/fetch_onnxruntime.sh  # ONNX Runtime 1.32 (Piper inference)
 ./scripts/build_app.sh          # xcodegen → xcodebuild → /Applications
 ```
