@@ -1,0 +1,81 @@
+# Current status
+
+> **Last check: 2026-12-27** — Phase 1 (Python MVP) and Phase 2 (native
+> stage) accepted; P03_05 (Piper TTS in the native app) implemented and
+> accepted live.
+
+## Verification snapshot (2026-12-27)
+
+### Python MVP (Phase 1)
+
+| Check | Command | Result |
+|---|---|---|
+| Environment | `mvp/.venv` (Python 3.14) | ✅ all extras, `requirements.lock` (85 packages) |
+| Config/environment | `.venv/bin/python -m s2st --config config.example.yaml --check` | ✅ fully green (BlackHole, Silero, Whisper, Argos pairs, Piper voices) |
+| Tests | `.venv/bin/python -m pytest -q` | ✅ **44 passed** |
+| Live run | `python -m s2st --run` on YouTube | ✅ translation heard, pause **3 s**, "tail" **4 s** |
+
+### Native stage (Phase 2)
+
+| Check | Command | Result |
+|---|---|---|
+| Build | `native: swift build` | ✅ Build complete (`S2STCore` + `s2st`) |
+| Tests | `native: swift test` | ✅ **30 passed** (config, `LanguageTracker`, resampler, WAV, translation, TTS, mixer, Piper) |
+| MVP config | `s2st check-config mvp/config.example.yaml` | ✅ valid, values match |
+| STT | `s2st stt --file mvp/smoke_capture.wav --model small` | ✅ language `ru`, text correct; 1.04 s on a 10 s file |
+| STT latency | 2 s phrases, warm | ✅ **0.44 s** (`small`), en 0.56, de 0.54, uk 0.65; 1.0 s threshold not exceeded |
+| Apple translation | `s2st translate --source en --target ru` | ✅ "The weather is nice today…" → «Сегодня хорошая погода…» (0.093–0.182 s) |
+| Pairs/statuses | `s2st languages` | ✅ 19 base languages; en→ru, ru→en installed; de→ru — "pack not downloaded" (before any request) |
+| Chunking | long text > 800 chars | ✅ 12 sentences → translated in 0.670 s |
+| TTS (AVSpeech) | `s2st say --language ru/uk` | ✅ ru 2.89 s audio in 0.85 s; round-trip STT recognizes the text (ru, uk) |
+| TTS auto-speed | `--target-duration 1.2` | ✅ 2.89 s → 1.58 s (rate clamp 0.65) |
+| VAD (FluidAudio Silero) | `s2st vad --file mvp/smoke_capture.wav` | ✅ 5 phrases from 10 s, 2.0 s cap (D14) |
+| Native pipeline | `s2st run --config …` on en.wav | ✅ en → VAD → WhisperKit → Apple Translate → AVSpeech: «Давай прогуляемся в парке.» (♪ 1.37 s) |
+| App | `native/scripts/build_app.sh` | ✅ builds (11 MB, LSUIElement), signed with `S2ST Self-Signed` (TCC survives rebuilds), 9 `.lproj` |
+| GUI acceptance | live run | ✅ translation on video, ⌥⌘T hotkey, auto-switch to headphones on system output change |
+| Voice/packs | `resolveVoice`, `packStatuses`, `TranslationHostView` | ✅ code built; live system dialog — P02_07 |
+| End-to-end latency | `s2st run` + `s2st play` | ✅ processing 1.83/1.05/0.94 s + VAD ≈0.4 s = **1.4–2.4 s** (target 1.5–3 s) |
+| No Python/Ollama | `otool -L`, `strings`, child processes | ✅ clean |
+| Global tap self-capture | repeat run | ✅ fixed: own PID excluded (previously the translation recognized itself) |
+| Language detection | ru/en/de/uk | ✅ all correct |
+| Capture (global tap) | `s2st capture --seconds 10` | ✅ 160000 samples, rms 0.037, peak 0.255, STT text correct |
+| Per-app capture | `s2st capture --pid <pid>` | ✅ rms 0.037, text correct (`isExclusive=false`!) |
+| ScreenCaptureKit capture | `--source sckit` | ✅ 3 s, STT text correct |
+| App list | `s2st list-apps` + test player | ✅ playing process visible |
+| No permission | `s2st capture ...` | ✅ clear error + deep-link, no crash |
+| Piper TTS (native) | `s2st say --engine piper` | ✅ ru 3.20 s audio in 0.377 s (8.5× realtime), round-trip STT recognizes the text; `engine.tts: piper` in the app config |
+| Piper auto-speed | `--target-duration 3.0` | ✅ natural 4.86 s → 3.77 s (clamp floor 0.7); only-accelerate, no slowdown branch |
+| Pipeline tail | live run, stop the video | ✅ 23 s → 4–5 s (`PhraseMailbox`, latest-only) |
+| Git | — | ✅ initialized 2026-12-27 for publication |
+
+Known environment note: the system default output is the aggregate
+`S2STrabslator Multi-Output`, and the AirPods are off → `afplay` fails
+(-10875). The test player `s2st play --device "MacBook Pro Speakers"`
+plays to an explicit device without changing system settings.
+
+## Backlog — agreed next steps
+
+1. **P02_07 live GUI acceptance** — ✅ passed (permission granted,
+   onboarding, translation on video, ⌥⌘T hotkey, translation/voice
+   settings).
+2. **P03_05_piper_tts_native** — ✅ implemented and accepted live
+   2026-12-27 (Piper as an alternative engine, `engine.tts: piper`,
+   denis-medium voice, auto-speed verified — clamp floor 0.7, see the
+   plan). Remaining: dependency bundling for distribution.
+3. Phase 3 (rest) — on demand: model download progress, enhanced
+   voices, source-app selection, etc.
+
+## Phase state
+
+| Phase | Status |
+|---|---|
+| P00 — research + scaffold | ✅ done |
+| P01 — Python MVP | ✅ done (P01_01–P01_08), accepted |
+| P02 — native stage | ✅ accepted (P02_01–P02_07) |
+| P03 — improvements | ⏳ not started (P03_05 ✅) |
+
+## Links
+
+* [Architecture plan](0000_main.md)
+* [Roadmap](../docs/roadmap.md)
+* [README](../README.md)

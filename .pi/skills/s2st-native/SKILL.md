@@ -1,0 +1,185 @@
+---
+name: s2st-native
+description: Plan and build the native S2STranslator app (Swift preferred, Rust alternative) after the Python MVP: FluidAudio/WhisperKit STT, Apple Translation framework, Piper via ONNX Runtime or AVSpeechSynthesizer, ScreenCaptureKit/Core Audio Taps capture, menu-bar UI with mixer. Use when starting Phase 2 in ~/Projects/MacOS/S2STranslator, migrating config/interfaces from mvp/, or deciding Swift vs Rust. Always read AGENTS.md, plans/status_current.md and plans/P02_phase_native.md first.
+---
+
+# S2STranslator — native stage
+
+## When to start
+
+Only after Phase 1 (MVP) with measured latency. Do not build the native
+UI before the pipeline has proven it works.
+
+## Language decision: Swift preferred (D8)
+
+- **Swift:** Apple Translation framework (ru/uk, offline) — Swift-only;
+  AVSpeechSynthesizer — Apple-only; ScreenCaptureKit/Core Audio Taps —
+  native. UI — SwiftUI menu-bar app.
+- **Rust:** only if a ru/uk translation/voice engine appears that does
+  not require Swift. There is none now — Rust only if Swift becomes
+  unsuitable, and then MT/TTS via ONNX Runtime / CTranslate2 by hand.
+
+## Components (docs/engines.md)
+
+| Stage | Native choice | Forbidden |
+|---|---|---|
+| Capture | ScreenCaptureKit `capturesAudio`; per-app — Core Audio Taps | — |
+| STT | FluidAudio (Whisper) or WhisperKit (CoreML) | Parakeet/Moonshine (English only) |
+| Translation | Apple Translation framework | — |
+| TTS | Piper via ONNX Runtime (ru/uk voices) or AVSpeechSynthesizer | Kokoro (no ru/uk) |
+
+## Migration from the MVP
+
+- **Config 1:1:** the same YAML format (`source`, `target`, `audio.mixer`,
+  `engine`). `target.language ∈ {ru, uk}`, voice ↔ language, gains [0, 1].
+- **Interfaces 1:1:** capture → VAD → STT → MT → TTS → mixer. Protocols
+  first, then implementations. Do not copy Python implementations —
+  rewrite behind the protocols.
+- **Mixer:** the same formula, `source` defaults to 0.0 (see
+  `docs/audio.md`).
+
+## UI (minimum)
+
+- Source-app selection (per-app via Core Audio Taps; fallback — all
+  audio via ScreenCaptureKit/BlackHole).
+- Source language (or auto), target language `ru`/`uk`, voice.
+- Mixer: 3 sliders (master/source/translation) + level indicator.
+- Works without Python/Ollama — the Phase 2 acceptance criterion.
+
+## Traps
+
+- **D12: FluidAudio does not fit** — v0.9.1 is Parakeet/TDT only
+  (English). Native STT = WhisperKit v1.2.0
+  (`WhisperKitConfig(model:downloadBase:)`, models
+  `openai_whisper-small` and similar, `DecodingOptions(detectLanguage:true)`,
+  `TranscriptionResult.language`). `small` measured: 0.44 s on a 2 s
+  phrase, disk load 7.6 s, first download 115 s.
+- **Core Audio Taps from Swift:** `CATapDescription(stereoGlobalTapButExcludeProcesses: [])` /
+  `(stereoMixdownOfProcesses: [AudioObjectID])` (the Swift overload takes
+  `[AudioObjectID]`, not `[NSNumber]`), then
+  `AudioHardwareCreateProcessTap`, private aggregate
+  (`kAudioAggregateDeviceTapListKey`), IOProc, `MonoResampler`.
+  Functions are marked `@available(macOS 14.2)` — wrap in `#available`.
+  App list: `kAudioHardwarePropertyProcessObjectList` +
+  `kAudioProcessPropertyIsRunningOutput` (0 when nothing is playing).
+- **Core Audio Taps isExclusive:** a global tap requires
+  `isExclusive = true`, per-app — `false`; otherwise silence (verified
+  both ways).
+- **Global tap self-capture:** the global tap hears its own app output
+  (the translation is recognized again → loop). Exclude its own
+  process: `CATapDescription(stereoGlobalTapButExcludeProcesses: AudioApps.objectIDs(forPID: getpid()))`.
+- **App (P02_06):** xcodegen (`App/project.yml`), SwiftUI
+  `MenuBarExtra(.window)` + `Settings` + `Window(onboarding)`; the
+  "Screen Recording…" TCC permission is granted **per binary**
+  (the CLI terminal and the `.app` are different entries).
+  Localization: `Localizable.xcstrings` 73 keys × 9 locales, keys are
+  Russian literals (`CFBundleDevelopmentRegion: ru`), draft
+  translations — `scripts/localize.py` (dev-time only).
+- **WhisperKit STT model load** at startup takes 9–54 s (CoreML) —
+  `Pipeline.start()` starts the tap AFTER model and output load,
+  otherwise capture "hangs" without sound for the whole load.
+  Tap aggregate format: 48k/2ch interleaved (flags=9); SCKit —
+  non-interleaved (flags=41).
+- **VAD = FluidAudio Silero VAD (CoreML, D14):** sherpa-onnx SwiftPM
+  v2.0.4 pulls onnxruntime-libs whose zip does not unpack in SwiftPM
+  (broken `Resources` symlink) + 146 MB per platform.
+  `VadManager(modelDirectory:)` downloads the model into
+  `<dir>/Models/<repo>`; `processStreamingChunk` does not cut
+  `maxSpeechDuration` — implement the cap yourself; the model downloads
+  once (~5 s), then 0.05 s.
+- **SCKit:** `CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer`
+  only with `bufferListSizeNeededOut` (otherwise -12737);
+  `AudioCapture.start/stop` async (a blocking `semaphore.wait()` in an
+  async context hangs).
+- **TTS (D13) = AVSpeechSynthesizer into buffers**
+  (`write(_:toBufferCallback:)`): there is no final empty buffer →
+  finish on idle 0.15 s (buffers ≤7 ms); callbacks arrive on the main
+  run loop (in the CLI spin `RunLoop.main.run`); reuse the synthesizer
+  (1st write ≈1 s, warm ≈0.1 s); in a compiled binary only compact
+  voices are visible (ru Milena, uk Lesya).
+  sherpa-onnx 2.0.4 removed espeak-ng (PR #4055) → Piper in Swift is
+  not "out of the box".
+- **Taps/SCKit permissions — one grant** "Screen Recording & System
+  Audio"; `CGPreflightScreenCaptureAccess()` /
+  `CGRequestScreenCaptureAccess()`, deep-link
+  `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture`.
+  In the CLI macOS attaches the permission to the terminal host
+  (WezTerm).
+- **Dead default aggregate:** if the AirPods are off,
+  `S2STrabslator Multi-Output` does not play (`afplay` → -10875). The
+  test player `s2st play --device "MacBook Pro Speakers"` sets
+  `kAudioOutputUnitProperty_CurrentDevice` on AVAudioEngine without
+  changing system settings.
+- **Yams:** `Yams.dump` writes Double as `1e+0`, and `Yams.load` reads
+  it as a string → round-trip breaks. Use `YAMLDecoder`/`YAMLEncoder`.
+- Swift 6 strict concurrency: `Task { ... }` cannot capture a `var` —
+  pass the result via an `@unchecked Sendable` box; `NSLock.lock()` in
+  async is forbidden — `lock.withLock {}`.
+- The Apple Translation framework requires the user to download
+  language packs — handle "pack not downloaded" as a normal state.
+- ScreenCaptureKit/Taps require the Screen Recording permission: the
+  first launch must guide the user to Settings, not crash.
+- Do not pull in cloud keys: local-first stays on the native stage.
+
+## Piper TTS in Swift (P03_05)
+
+- `brew install espeak-ng` (1.52, headers
+  `/opt/homebrew/include/espeak-ng`, dylib `/opt/homebrew/lib`, data
+  `/opt/homebrew/share/espeak-ng-data`) + vendored ONNX Runtime 1.32
+  (`native/Vendor/onnxruntime`, 47 MB dylib, no xcframework needed —
+  `headerSearchPath` + `linkerSettings: .unsafeFlags`).
+- espeak-ng is **not thread-safe** (global voice/tables) — wrap every
+  call in a pthread mutex, otherwise parallel tests crash with SIGSEGV.
+  In 1.52 there is no `espeak_TextToPhonemesWithTerminator` — detect
+  the terminator from the consumed text fragment.
+- VITS model: inputs `input` int64 [1,n], `input_lengths` int64 [1],
+  `scales` float32 [noise_scale, length_scale, noise_w], optional
+  `sid`; output float32 22050 Hz → resample to 16 kHz.
+  `length_scale` is linear in duration, clamp 0.7–1.4.
+- `phonemes → ids`: `^ _ <phoneme> _ … $`, phoneme_id_map from
+  `*.onnx.json`, NFD decomposition, `(lang)`-insertion filter,
+  `vowel_clusters` from the json.
+- **Latest-only mailbox instead of AsyncStream in real time:** if the
+  processor lags behind capture (STT+MT+TTS 2.3–2.7 s vs the 2.05 s
+  phrase interval), `AsyncStream` accumulates a backlog that drains for
+  15–23 s after silence. Fix with a one-slot mailbox (`yield`
+  overwrites an unprocessed phrase, `next()` waits for the fresh
+  chunk): tail ≤ 1 phrase (4–5 s), the voice does not fall behind the
+  source. Implemented in `Pipeline.swift` (`PhraseMailbox`, NSLock +
+  CheckedContinuation).
+- **Piper auto-speed — accelerate only:** dragging short phrases to
+  chunk length (scale 1.14) is heard as "slowdown", while long phrases
+  hit the 0.7 clamp floor (3.58 s → 2.87 s, still +40 % vs source) —
+  the model has a duration floor: 0.5→3.09 s vs 0.7→3.81 s (+19 % speed
+  with intelligibility loss). Therefore re-synthesize only when
+  `duration / target > 1.10`; short phrases play at natural pace.
+  Diagnostics: category `piper`, `log show --info`.
+- **`log show` without `--info` hides `os.Logger.info`:** only
+  `warning`/`error` are visible by default; pipeline diagnostics
+  (capture/process/translation) are written via `debugLog` (`.info`) —
+  read only with `log show --info --predicate 'subsystem == "local.s2st.translator"'`.
+- **Identity when source == target:** in `Pipeline.process` after
+  `emit(.transcript)` there is `if targetLanguage == sourceLanguage {
+  return }` — translation and voice are deliberately skipped (the
+  original is already audible). "Transcript exists, no voice" on a
+  Russian video with `target.language: ru` is NOT a bug, it is identity;
+  change the target language in Settings → "Translation language"
+  (packs `ru→uk`/`en→uk` are already installed; there is a risk of
+  `translationd` crashing on the uk pack — see below).
+- **Diagnostics of pipeline events in the app:** `os.Logger(subsystem:
+  "local.s2st.translator", category: "pipeline")` in `AppState.handle` —
+  read via `log show --predicate 'subsystem == "local.s2st.translator"'`;
+  without this, "text runs, no sound" is impossible to debug.
+- **TCC reset:** every rebuild resets Screen Recording/AudioCapture
+  permissions even with the self-signed cert `S2ST Self-Signed`
+  (`authValue=2` after rebuild) — only Apple/Developer ID would
+  persist; workaround `tccutil reset ScreenCapture local.s2st.translator`
+  (+ `AudioCapture`) → the app prompts → the user enables in BOTH
+  lists (macOS 26: "Screen & System Audio Recording" and the lower
+  "System Audio Recording Only" / `kTCCServiceAudioCapture`).
+- **Ukrainian translation pack crashes system `translationd`**
+  (`SIGABRT`, `EmbeddedAcousticRecognition kaldi::ESNetworkPlan::LoadNetwork`
+  → `KaldiErrorMessage`) on macOS 27.3; after the crash `translationd`
+  will not restart (`launchctl` status −6) and even `en→ru` stops.
+  Workaround: reboot / remove+re-add Ukrainian in "Translation
+  languages…"; en→ru and es→ru confirmed working.

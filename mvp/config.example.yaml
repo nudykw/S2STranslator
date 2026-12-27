@@ -1,0 +1,31 @@
+# S2STranslator MVP — example configuration.
+# Target language — ru or uk only (see docs/engines.md).
+# Gains are numbers from 0.0 to 1.0.
+
+source:
+  app: null            # source app name; null = all system audio (MVP, BlackHole)
+  language: auto       # auto | en | de | ru | uk | ... (Whisper codes)
+
+target:
+  language: ru         # ru | uk — required
+  voice: ru_RU-denis-medium   # Piper voice id; for uk: uk_UA-tetiana-medium, etc.
+                              # the voice prefix must match target.language
+
+audio:
+  capture_device: BlackHole 2ch   # capture device name (substring, case-insensitive)
+  output_device: AirPods Pro #2   # NOT default: if the system output is a Multi-Output Device
+                                 # the translation would go back into BlackHole and be re-captured
+  mixer:
+    master: 0.8         # overall gain, applied last
+    source: 0.0         # original gain; 0.0 = original muted (default)
+    translation: 1.0    # translation gain
+
+engine:
+  stt: mlx-whisper     # mlx-whisper | faster-whisper
+  stt_model: large-v3-turbo
+  mt: argos            # argos | nllb | ollama (ollama — fallback only)
+  tts: piper           # piper
+  tts_auto_speed: true # adapt Piper speed to phrase duration
+  tts_length_scale: 1.0  # manual speed when tts_auto_speed: false
+  chunk_seconds: 2.0   # VAD phrase window
+  latency_profile: balanced   # balanced | low-latency | quality

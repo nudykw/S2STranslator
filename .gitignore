@@ -1,0 +1,25 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+# Models, voices, temporary audio — do not commit
+mvp/models/
+mvp/voices/
+*.onnx
+*.onnx.json
+*.wav
+*.flac
+*.mp3
+# Native build artifacts
+native/.build/
+native/.swiftpm/
+native/App/*.xcodeproj
+native/App/DerivedData/
+# ONNX Runtime bundle — fetched by native/scripts/fetch_onnxruntime.sh
+native/Vendor/onnxruntime/
+# Signing material (never commit keychains or private keys)
+*.keychain-db
+*.p12
+*.pem

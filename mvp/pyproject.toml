@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "s2st-mvp"
+version = "0.1.0"
+description = "MVP: real-time speech-to-speech translation on macOS (targets ru/uk only)"
+requires-python = ">=3.12"
+dependencies = [
+    "PyYAML>=6.0",
+]
+
+# Optional extras — install only when implementing the corresponding stage
+# (see docs/PLAN.md). Core package must stay importable without them.
+[project.optional-dependencies]
+audio = ["sounddevice>=0.4.6", "numpy>=2.0"]
+vad = ["sherpa-onnx>=2.0"]  # Silero VAD (P01_03)
+stt = ["mlx-whisper>=0.4.1"]
+stt-fallback = ["faster-whisper>=1.0"]  # P01_04 fallback (CPU, int8)
+mt = ["argostranslate>=1.10"]  # formerly argos-translate: only argostranslate remains on PyPI
+tts = ["piper-tts>=1.2"]
+dev = ["pytest>=8.0", "numpy>=2.0"]
+
+[project.scripts]
+s2st = "s2st.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
