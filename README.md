@@ -67,6 +67,14 @@ Config lives at
 `~/Library/Application Support/S2STranslator/config.yaml` and is edited
 from the app's Settings.
 
+## Built with AI agents
+
+S2STranslator was designed and implemented with AI coding agents, and the
+repository is structured so other AI agents can maintain it: `AGENTS.md`
+holds the working rules, `plans/` holds phase/task plans with decision
+logs, and `.pi/skills/` holds area-specific skills. Human review stays
+in the loop for decisions and live acceptance.
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE). Third-party components (including one
