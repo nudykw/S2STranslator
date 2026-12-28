@@ -252,6 +252,7 @@ final class AppState: ObservableObject {
             return
         }
         Self.log.info("startPipeline: permission granted, starting")
+        errorMessage = nil
         let pipe = Pipeline(config: config)
         pipe.onEvent = { [weak self] event in
             Task { @MainActor [weak self] in
@@ -276,6 +277,7 @@ final class AppState: ObservableObject {
         pipeline?.stop()
         pipeline = nil
         status = .idle
+        errorMessage = nil
     }
 
     func togglePause() {

@@ -302,6 +302,8 @@ public final class Pipeline: @unchecked Sendable {
                 duration: Double(speech.count) / Double(WAVFile.sampleRate),
                 latency: Date().timeIntervalSince(phraseReceived)
             ))
+        } catch is CancellationError {
+            // Stopped while the phrase was in flight — not an error.
         } catch {
             emit(.error(error.localizedDescription))
         }

@@ -189,7 +189,7 @@ struct SettingsView: View {
                         }
                     }
                     if let voice = SystemVoices.bestVoice(for: state.targetVoiceLanguage) {
-                        Text(String(localized: "Сейчас доступен: \(voice.name) (\(voice.quality.label))"))
+                        Text(String(localized: "Сейчас доступен:") + " \(voice.name) (\(voice.quality.label))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

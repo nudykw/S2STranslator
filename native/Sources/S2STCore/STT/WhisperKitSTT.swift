@@ -86,6 +86,10 @@ public final class WhisperKitSTT: STT, @unchecked Sendable {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let detected = results.first?.language ?? (isAuto ? "" : (requested ?? ""))
             return Transcript(text: text, detectedLanguage: detected.lowercased())
+        } catch is CancellationError {
+            // The pipeline was stopped while this phrase was in flight:
+            // propagate cancellation instead of reporting a recognition error.
+            throw CancellationError()
         } catch {
             throw STTError.transcriptionFailed(error.localizedDescription)
         }

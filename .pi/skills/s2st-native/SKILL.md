@@ -211,9 +211,12 @@ UI before the pipeline has proven it works.
   `osascript -e 'tell application "System Events" to tell process "S2STranslator" to get value of every static text of group 1 of window 1'`
   every 0.2 s until the phrase appears; `screencapture -l` immediately (the next
   (hallucinated) phrase overwrites it within ~2 s).
-  **Trap**: Stop/Start mid-transcription leaves a stale `errorMessage` banner
-  ("Speech recognition error: … CancellationError") — `errorMessage` is never reset to
-  nil in `AppState`; restart the app to clear it before shooting.
+  **Trap (fixed 2026-12-28)**: Stop/Start mid-transcription used to leave a stale
+  `errorMessage` banner ("Speech recognition error: … CancellationError"): WhisperKitSTT
+  wrapped `CancellationError` into `STTError.transcriptionFailed`, `Pipeline.process`
+  emitted it as `.error`, and `AppState` never cleared `errorMessage`. Now
+  `WhisperKitSTT.transcribe` rethrows `CancellationError`, `Pipeline.process` swallows it,
+  and `startPipeline()`/`stopPipeline()` reset `errorMessage = nil`.
 - **Onboarding** only shows when Screen Recording is missing. Don't revoke the real
   app's permission: copy the bundle to `/tmp/S2STShots.app`, set
   `CFBundleIdentifier local.s2st.translator.shots` with `PlistBuddy`,
@@ -229,10 +232,15 @@ UI before the pipeline has proven it works.
   `muse-glimmer-1.5-30b-vision-262k` via `http://100.65.73.101:8080/v1/chat/completions`
   (base64 `image_url`; the aorus hostname sometimes fails to resolve over MagicDNS —
   use the IP).
-- **Known localization gap (not fixed yet)**: 10 strings are used in the app but absent
-  from `Localizable.xcstrings`, so they always render in Russian (the literal key) in
-  en/uk UI: `Голос`, `Запуск`, `Запускать при входе в систему`,
-  `Лучший автоматически`, `Не поддерживается`, `Распознавание речи`,
-  `Сейчас доступен: \(voice.name) (\(voice.quality.label))`, `Скачать пакет`,
-  `Установлен`, `— папка голосов Piper (можно открыть в Finder).` Adding them needs a
-  rebuild, and a rebuild resets the app's Screen Recording TCC permission (see below).
+- **Localization gap — fixed 2026-12-28**: 10 strings used in `SettingsView` were absent
+  from `Localizable.xcstrings` and rendered in Russian in every UI language
+  (`Голос`, `Запуск`, `Запускать при входе в систему`, `Лучший автоматически`,
+  `Не поддерживается`, `Распознавание речи`, `Скачать пакет`, `Установлен`,
+  `— папка голосов Piper (можно открыть в Finder).`, and the interpolated
+  `Сейчас доступен: \(voice.name) …`). All added with en/uk/ru; the interpolated one was
+  turned into a plain key `Сейчас доступен:` + concatenation in code (a Swift
+  interpolation can't be a catalog key). Detection: scan Sources for Cyrillic string
+  literals that are not in the catalog. 18 keys were also missing de/fr/es/pt/zh-Hans/ja
+  (`localize.py` gets HTTP 429 from the Google endpoint) — filled by hand.
+  The rebuild that shipped this SURVIVED TCC (`bootstrap: permissionGranted=true`), so
+  the old "every rebuild resets TCC" rule is not guaranteed — check the log first.
