@@ -244,3 +244,31 @@ UI before the pipeline has proven it works.
   (`localize.py` gets HTTP 429 from the Google endpoint) — filled by hand.
   The rebuild that shipped this SURVIVED TCC (`bootstrap: permissionGranted=true`), so
   the old "every rebuild resets TCC" rule is not guaranteed — check the log first.
+
+## In-app Piper voice downloads (P03_06, 2026-12-28)
+
+- `S2STCore/TTS/PiperVoiceCatalog.swift` — 193 voice ids from the HF model
+  API (`https://huggingface.co/api/models/rhasspy/piper-voices` → siblings),
+  grouped by language; `Voice(id:)` parses `<locale>-<name>-<quality>` and
+  derives `repoPath = <lang>/<locale>/<name>/<quality>/<id>`. Verified for
+  all 193 ids (0 mismatches). All 19 Apple Translation languages the app
+  offers have ≥ 1 Piper voice.
+- `S2STCore/TTS/PiperVoiceDownloader.swift` — fetches `<id>.onnx.json`
+  first (fails fast on a bad id), then the `.onnx` with progress
+  (`URLSession.shared.download(from:delegate:)` + `didWriteData`, throttled
+  to 1 % steps) into `AppPaths.voicesDir`, atomic (tmp → move), skips
+  existing files. URLs are percent-encoded with `.urlPathAllowed` —
+  `pt_PT-tugão-medium` is a real catalog id with a non-ASCII letter.
+- `AppState.downloadPiperVoice` sets `voiceDownloadProgress[id]`, then
+  `piperInstance.reloadVoices()`, bumps `voicesRevision` and selects the
+  new voice in `config.target.voice`. UI: Settings → Languages → "Голос
+  Piper" — a plain visible list of catalog voices for the target language
+  (installed → green "Скачано", downloading → ProgressView + %, otherwise a
+  "Скачать" button). A `DisclosureGroup` was tried first and dropped:
+  clicking its AXDisclosureTriangle/AXPress did nothing in a Form, and a
+  hidden list is undiscoverable anyway.
+- Downloading from HF via URLSession works but the CDN gives ~2.4 MB/s
+  here (a 63 MB voice ≈ 26 s) — do not treat "progress still 0% after 8 s"
+  as a hang. Test voice used: `ru_RU-irina-medium`.
+- System (AVSpeech) voices still cannot be downloaded by a third-party app;
+  Settings points to Spoken Content → Manage Voices.

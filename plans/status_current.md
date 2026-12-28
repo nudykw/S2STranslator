@@ -62,7 +62,14 @@ plays to an explicit device without changing system settings.
    2026-12-27 (Piper as an alternative engine, `engine.tts: piper`,
    denis-medium voice, auto-speed verified — clamp floor 0.7, see the
    plan). Remaining: dependency bundling for distribution.
-3. Phase 3 (rest) — on demand: model download progress, enhanced
+3. **P03_06_voice_downloads** — ✅ implemented and verified 2026-12-28:
+   Settings → Languages → "Голос Piper" lists the 193-voice catalog for
+   the target language (huggingface.co/rhasspy/piper-voices) with a
+   Download button; a downloaded voice is selected automatically. Live
+   check: `ru_RU-irina-medium` (63 MB + json) downloaded with progress,
+   spoken by the pipeline, then removed and `target.voice` restored.
+   34 tests pass (4 new catalog tests).
+4. Phase 3 (rest) — on demand: model download progress, enhanced
    voices, source-app selection, etc.
 
 ## Phase state
@@ -72,7 +79,7 @@ plays to an explicit device without changing system settings.
 | P00 — research + scaffold | ✅ done |
 | P01 — Python MVP | ✅ done (P01_01–P01_08), accepted |
 | P02 — native stage | ✅ accepted (P02_01–P02_07) |
-| P03 — improvements | ⏳ not started (P03_05 ✅) |
+| P03 — improvements | ⏳ on demand (P03_05 ✅, P03_06 ✅) |
 
 ## Links
 

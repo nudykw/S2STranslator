@@ -35,6 +35,9 @@ capture → voice recognition → translation → voice, entirely locally.
   pick any language with a translation pack and a voice.
 - **Speaks the translation.** Two voice engines: Piper (neural voices,
   like the ones used in the Python MVP) or the system AVSpeech voices.
+  Piper voices are downloaded from inside the app (Settings → Languages →
+  Voice → the catalog of huggingface.co/rhasspy/piper-voices with
+  progress); system voices are installed in macOS Spoken Content.
   Auto-speed adapts the voice to the length of each phrase so it keeps
   up with the original.
 - **Mixer.** Sliders for master / source / translation gain. The

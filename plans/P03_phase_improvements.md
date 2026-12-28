@@ -18,6 +18,7 @@ Phase 2 (native stage) done and accepted.
 | [P03_03_file_mode](P03_03_file_mode.md) | File mode: video-file translation with lookahead buffer | ⏳ |
 | [P03_04_subtitles](P03_04_subtitles.md) | Subtitle mode (text overlay, no voice) | ⏳ |
 | [P03_05_piper_tts_native](P03_05_piper_tts_native.md) | Piper TTS in the native app (additional voice engine) | ✅ |
+| [P03_06_voice_downloads](P03_06_voice_downloads.md) | In-app Piper voice downloads | ✅ |
 
 ## Phase acceptance criteria
 

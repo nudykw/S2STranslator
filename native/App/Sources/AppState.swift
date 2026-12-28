@@ -44,6 +44,7 @@ final class AppState: ObservableObject {
     @Published var packStatuses: [String: String] = [:]
     @Published var downloadingPack: String?
     @Published var voicesRevision = 0
+    @Published var voiceDownloadProgress: [String: Double] = [:]
     let translationHost = TranslationHostModel()
 
     private var pipeline: Pipeline?
@@ -179,6 +180,36 @@ final class AppState: ObservableObject {
             piperInstance = try? PiperTTS()
         }
         return piperInstance?.voices(for: language).map(\.id) ?? []
+    }
+
+    /// Catalog voices (huggingface.co/rhasspy/piper-voices) for a language.
+    func piperCatalogVoices(for language: String) -> [PiperVoiceCatalog.Voice] {
+        PiperVoiceCatalog.voices(for: language)
+    }
+
+    /// User-initiated download of a Piper voice: progress in
+    /// `voiceDownloadProgress`, then the voice is reloaded into the picker
+    /// and selected.
+    func downloadPiperVoice(_ id: String) {
+        guard voiceDownloadProgress[id] == nil else { return }
+        voiceDownloadProgress[id] = 0
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                try await PiperVoiceDownloader.download(voiceID: id, into: AppPaths.voicesDir) { fraction in
+                    Task { @MainActor [weak self] in
+                        self?.voiceDownloadProgress[id] = fraction
+                    }
+                }
+                self.voiceDownloadProgress[id] = nil
+                self.piperInstance?.reloadVoices()
+                self.voicesRevision += 1
+                self.config.target.voice = id
+            } catch {
+                self.voiceDownloadProgress[id] = nil
+                self.errorMessage = error.localizedDescription
+            }
+        }
     }
 
     var voicesForTarget: [SpeechVoice] {

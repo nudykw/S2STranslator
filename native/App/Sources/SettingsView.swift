@@ -179,6 +179,18 @@ struct SettingsView: View {
                     Button(String(localized: "Показать папку голосов")) {
                         NSWorkspace.shared.open(AppPaths.voicesDir)
                     }
+                    let catalog = state.piperCatalogVoices(for: state.targetVoiceLanguage)
+                    if !catalog.isEmpty {
+                        Text(String(localized: "Доступные голоса Piper") + " (\(catalog.count))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        ForEach(catalog) { voice in
+                            piperCatalogRow(voice)
+                        }
+                        Text(LocalizedStringKey("Голоса скачиваются с huggingface.co/rhasspy/piper-voices."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             } else {
                 Section(String(localized: "Голос озвучки (системный)")) {
@@ -210,6 +222,38 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .background(TranslationHostView(model: state.translationHost))
         .task { await state.refreshPackStatus() }
+    }
+
+    /// One catalog voice: installed → checkmark, downloading → progress,
+    /// otherwise a Download button.
+    @ViewBuilder
+    private func piperCatalogRow(_ voice: PiperVoiceCatalog.Voice) -> some View {
+        let installed = state.piperVoiceIDs(for: state.targetVoiceLanguage).contains(voice.id)
+        HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(voice.id)
+                Text(voice.quality)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if installed {
+                Label(String(localized: "Скачано"), systemImage: "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+            } else if let progress = state.voiceDownloadProgress[voice.id] {
+                ProgressView(value: progress)
+                    .frame(width: 80)
+                Text("\(Int(progress * 100))%")
+                    .font(.caption.monospacedDigit())
+                    .frame(width: 36, alignment: .trailing)
+            } else {
+                Button(String(localized: "Скачать")) {
+                    state.downloadPiperVoice(voice.id)
+                }
+                .controlSize(.small)
+            }
+        }
     }
 
     private var piperVoiceBinding: Binding<String> {
