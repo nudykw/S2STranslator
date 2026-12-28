@@ -47,6 +47,20 @@ capture → voice recognition → translation → voice, entirely locally.
   optional launch at login, onboarding that walks through permissions
   with deep-links into System Settings.
 
+## Screenshots
+
+Menu-bar popover: live transcript and translation, source, language, mixer.
+
+<img src="docs/screenshots/popover.en.png" width="320" alt="Menu-bar popover with a live transcript and its translation">
+
+Settings: interface language, speech model, voice engine.
+
+<img src="docs/screenshots/settings.en.png" width="520" alt="Settings window: interface, launch, speech model, voice engine">
+
+First-run onboarding:
+
+<img src="docs/screenshots/onboarding.en.png" width="520" alt="Onboarding window: what the app needs to get started">
+
 ## Install
 
 Requires macOS 15+, Apple Silicon, and Xcode. Install Xcode from the
