@@ -205,6 +205,15 @@ same, plus SimulEval complexity.
 >   `translate` returns `[]` instead of waiting for the timeout.
 > * Raw `Data` slices are not 2-byte aligned → `loadUnaligned` in the
 >   RMS helper and in `WAVFile.read` (was a crash on some WAVs).
+>
+> **Follow-up (2026-12-28, same day):** the pipeline's direct mode was
+> switched from per-phrase (2 s VAD slices) to one continuous
+> `GeminiLiveStream` session — the per-phrase translation sounded like
+> chopped fragments of phrases. The running pipeline now restarts
+> automatically when engine/mode/language/device settings change, a
+> stale voice id repairs instead of invalidating the config
+> (`Config.loadRepairing`), and `PhraseMailbox` delivers a phrase
+> exactly once (was processed twice).
 
 Chosen by the Stage 0 registration-ease score, not by brand:
 free tier / trial without a payment card and a key creatable in a

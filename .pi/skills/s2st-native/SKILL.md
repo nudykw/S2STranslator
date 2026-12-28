@@ -325,16 +325,17 @@ UI before the pipeline has proven it works.
   land in `~/.cache/fairseq2/assets/<sha1(uri)[:24]>/<basename>` —
   pre-seed with aria2 (single-threaded HF download ~1.5 h).
 - **Shipped: Gemini Live Translate** (`gemini-4-live-translate`,
-  `engine.mode: direct`, `engine.s2s_backend: api` only). One
-  `URLSessionWebSocketTask` per phrase:
-  `wss://generativelanguage.googleapis.com/ws/.../BidiGenerateContent?alt=json&encoding=proto&key=…`
-  → `setup` (responseModalities AUDIO, `translationConfig`:
-  targetLanguageCode, echoTargetLanguage false) → wait
-  `setupComplete` → `realtimeInput` base64 Int16 chunks
-  (`audio/pcm;rate=16000`, 3200 B) → `audioStreamEnd` → collect
-  `serverContent.modelTurn.parts[].inlineData` (24 kHz Int16) →
-  `MonoResampler` to 16 kHz. Send JSON as `.string` frames, not
-  `.data`.
+  `engine.mode: direct`, `engine.s2s_backend: api` only). Pipeline
+  direct mode = ONE continuous session (`GeminiLiveStream`): capture
+  chunks feed base64 Int16 16 kHz PCM straight into `realtimeInput`
+  (no VAD slicing — a per-2 s-phrase translation sounded like chopped
+  fragments); output `serverContent.modelTurn.parts[].inlineData`
+  (24 kHz Int16) → persistent `MonoResampler` → 16 kHz `onAudio`,
+  auto-reconnect after the 120 s idle close. `GeminiLiveTranslate`
+  (per-phrase, silence-based end) stays for CLI `s2st s2s`.
+  URL: `wss://generativelanguage.googleapis.com/ws/.../BidiGenerateContent?key=…`
+  only (extra query params → 1007). Send JSON as `.string` frames,
+  not `.data`.
 - **The model never sends `turnComplete`** (confirmed with the
   official `google-genai` SDK too): it streams speech at realtime
   pace, then streams silence forever at 0.25 s/chunk (12000 B).
@@ -360,12 +361,24 @@ UI before the pipeline has proven it works.
 - **Key only in Keychain** (`KeychainAPIKeyStore`, service
   `local.s2st.translator`, account `gemini-api-key`); never in
   config/logs. Settings → Translation mode: Get API key button
-  (aistudio.google.com/apikey), SecureField + Save, Validate
-  (setup handshake via `GeminiLiveTranslate.validate`), Delete.
-  CLI: `s2st s2s --file … --target uk [--out …] [--validate]`.
-  Pipeline direct branch skips STT load + Piper init, emits only
-  `.spoke` (no transcript). Free tier confirmed (pricing/billing
-  docs); `ru`/`uk` in live-translate supported languages.
+  (aistudio.google.com/apikey), visible roundedBorder `TextField` +
+  «Вставити з буфера» + Save, Validate (setup handshake via
+  `GeminiLiveTranslate.validate`), Delete. CLI: `s2st s2s --file …
+  --target uk [--out …] [--validate]`. Pipeline direct branch skips
+  VAD/STT/Piper load and emits no transcript events (streaming mode
+  emits no `.spoke` either). Free tier confirmed; `ru`/`uk` supported.
+- **Diagnosis 2026-12-28 ("перевод перестал работать, обрывки фраз")**:
+  the running Pipeline had been created before a Settings change
+  (mode direct → cascade) — `Pipeline` reads config once at Start,
+  so the old direct pipeline kept running; and before that, per-phrase
+  direct mode chopped 2 s VAD slices into fragments. Fixes: AppState
+  `requiresPipelineRestart` + debounced auto stop/start on engine /
+  mode / language / device changes; `Config.loadRepairing` repairs a
+  stale voice id (language ru + uk_UA voice) instead of resetting the
+  whole config to defaults; `SettingsView` resets the voice on target
+  language change; `PhraseMailbox.yield` no longer leaves a phrase in
+  `latest` when it was already handed to a waiter (the phrase was
+  processed twice).
 
 ### Voice catalog filter + preview (2026-12-28, follow-up)
 
