@@ -95,6 +95,7 @@ Then:
 cd native
 brew install espeak-ng xcodegen  # phonemization for Piper + project generator
 ./scripts/fetch_onnxruntime.sh  # ONNX Runtime 1.32 (Piper inference)
+./scripts/fetch_tinyasr.sh      # TinyASR static lib + models (optional STT engine)
 ./scripts/build_app.sh          # xcodegen → xcodebuild → /Applications
 ```
 

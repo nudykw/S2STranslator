@@ -98,6 +98,7 @@ sudo xcodebuild -runFirstLaunch  # лише перший запуск
 cd native
 brew install espeak-ng xcodegen  # фонемізація для голосів Piper + генератор проєкту
 ./scripts/fetch_onnxruntime.sh  # ONNX Runtime 1.32 (інференс Piper)
+./scripts/fetch_tinyasr.sh      # статична бібліотека TinyASR + моделі (опційний STT)
 ./scripts/build_app.sh          # xcodegen → xcodebuild → /Applications
 ```
 
