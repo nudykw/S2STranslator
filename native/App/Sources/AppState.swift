@@ -45,10 +45,21 @@ final class AppState: ObservableObject {
     @Published var downloadingPack: String?
     @Published var voicesRevision = 0
     @Published var voiceDownloadProgress: [String: Double] = [:]
+    @Published var voiceCatalogFilter: VoiceCatalogFilter = .target
+    @Published var previewing = false
+
+    /// Which languages the Piper voice catalog list shows: the translation
+    /// language (default), one explicit language, or all of them.
+    enum VoiceCatalogFilter: Hashable {
+        case target
+        case language(String)
+        case all
+    }
     let translationHost = TranslationHostModel()
 
     private var pipeline: Pipeline?
     private var piperInstance: PiperTTS?
+    private var previewOutput: AudioOutput?
     private let hotkey = HotkeyManager()
     @Published var needsOnboarding = false
     @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -187,6 +198,78 @@ final class AppState: ObservableObject {
         PiperVoiceCatalog.voices(for: language)
     }
 
+    /// Languages that have at least one Piper voice (sorted).
+    var voiceCatalogLanguageCodes: [String] {
+        Array(Set(PiperVoiceCatalog.all.map(\.language))).sorted()
+    }
+
+    /// Voices shown in the download list for the current filter.
+    var voiceCatalogVoices: [PiperVoiceCatalog.Voice] {
+        switch voiceCatalogFilter {
+        case .target: return PiperVoiceCatalog.voices(for: targetVoiceLanguage)
+        case .language(let code): return PiperVoiceCatalog.voices(for: code)
+        case .all: return PiperVoiceCatalog.all
+        }
+    }
+
+    /// True when this catalog voice is already downloaded into the voices folder.
+    func isPiperVoiceInstalled(_ voice: PiperVoiceCatalog.Voice) -> Bool {
+        piperVoiceIDs(for: voice.language).contains(voice.id)
+    }
+
+    private func piperOrCreate() throws -> PiperTTS {
+        if let piperInstance { return piperInstance }
+        let piper = try PiperTTS()
+        piperInstance = piper
+        return piper
+    }
+
+    /// Speak a short sample phrase with the selected voice (Piper or the
+    /// system AVSpeech voice of the current target language).
+    func previewSelectedVoice() {
+        guard !previewing else { return }
+        previewing = true
+        let language = targetVoiceLanguage
+        let voiceID = config.target.voice
+        let engine = config.engine.tts.lowercased()
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.previewing = false }
+            do {
+                let text = VoiceSample.text(for: language)
+                let samples: [Float]
+                if engine == "piper" {
+                    let piper = try self.piperOrCreate()
+                    samples = try await piper.synthesize(
+                        text: text, language: language, voiceID: voiceID
+                    )
+                } else {
+                    let tts = SpeechSynthesizerTTS()
+                    samples = try await tts.synthesize(
+                        text: text, language: language, voiceID: voiceID
+                    )
+                }
+                Self.log.info("preview: engine=\(engine, privacy: .public) voice=\(voiceID, privacy: .public) samples=\(samples.count)")
+                try self.playPreview(samples)
+            } catch {
+                self.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func playPreview(_ samples: [Float]) throws {
+        guard !samples.isEmpty else { return }
+        let output: AudioOutput
+        if let previewOutput {
+            output = previewOutput
+        } else {
+            output = try AudioOutput(deviceName: config.audio.outputDevice)
+            previewOutput = output
+        }
+        try output.start()
+        output.enqueue(samples)
+    }
+
     /// User-initiated download of a Piper voice: progress in
     /// `voiceDownloadProgress`, then the voice is reloaded into the picker
     /// and selected.
@@ -204,7 +287,11 @@ final class AppState: ObservableObject {
                 self.voiceDownloadProgress[id] = nil
                 self.piperInstance?.reloadVoices()
                 self.voicesRevision += 1
-                self.config.target.voice = id
+                // Select the new voice only when it belongs to the current
+                // target language (the catalog can show all languages).
+                if PiperVoiceCatalog.voice(id: id)?.language == self.targetVoiceLanguage {
+                    self.config.target.voice = id
+                }
             } catch {
                 self.voiceDownloadProgress[id] = nil
                 self.errorMessage = error.localizedDescription

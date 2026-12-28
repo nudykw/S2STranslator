@@ -51,3 +51,14 @@ struct PiperVoiceCatalogTests {
         #expect(PiperVoiceCatalog.voice(id: "xx_XX-nope-medium") == nil)
     }
 }
+
+struct VoiceSampleTests {
+    @Test("voice sample phrase exists per language; fallback is English")
+    func samples() {
+        #expect(VoiceSample.text(for: "ru").contains("Привет"))
+        #expect(VoiceSample.text(for: "uk").contains("Привіт"))
+        #expect(VoiceSample.text(for: "de-DE") == VoiceSample.text(for: "de"))
+        #expect(VoiceSample.text(for: "xx") == VoiceSample.fallback)
+        #expect(VoiceSample.text(for: "EN") == VoiceSample.text(for: "en"))
+    }
+}

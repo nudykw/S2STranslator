@@ -167,6 +167,12 @@ struct SettingsView: View {
                             Text(id).tag(id)
                         }
                     }
+                    Button {
+                        state.previewSelectedVoice()
+                    } label: {
+                        Label(String(localized: "Прослушать голос"), systemImage: "play.circle")
+                    }
+                    .disabled(ids.isEmpty || state.previewing)
                     if ids.isEmpty {
                         Text(LocalizedStringKey("Голосов Piper для этого языка нет. Положите файлы <голос>.onnx и <голос>.onnx.json в папку голосов."))
                             .font(.caption)
@@ -179,18 +185,26 @@ struct SettingsView: View {
                     Button(String(localized: "Показать папку голосов")) {
                         NSWorkspace.shared.open(AppPaths.voicesDir)
                     }
-                    let catalog = state.piperCatalogVoices(for: state.targetVoiceLanguage)
-                    if !catalog.isEmpty {
-                        Text(String(localized: "Доступные голоса Piper") + " (\(catalog.count))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        ForEach(catalog) { voice in
-                            piperCatalogRow(voice)
+                    Divider()
+                    Text(String(localized: "Доступные голоса Piper") + " (\(state.voiceCatalogVoices.count))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Picker(String(localized: "Язык голосов"), selection: $state.voiceCatalogFilter) {
+                        Text(String(localized: "Как язык перевода") + " (\(state.targetVoiceLanguage.uppercased()))")
+                            .tag(AppState.VoiceCatalogFilter.target)
+                        ForEach(state.voiceCatalogLanguageCodes, id: \.self) { code in
+                            Text("\(code.uppercased()) (\(PiperVoiceCatalog.voices(for: code).count))")
+                                .tag(AppState.VoiceCatalogFilter.language(code))
                         }
-                        Text(LocalizedStringKey("Голоса скачиваются с huggingface.co/rhasspy/piper-voices."))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text(String(localized: "Все языки") + " (\(PiperVoiceCatalog.all.count))")
+                            .tag(AppState.VoiceCatalogFilter.all)
                     }
+                    ForEach(state.voiceCatalogVoices) { voice in
+                        piperCatalogRow(voice)
+                    }
+                    Text(LocalizedStringKey("Голоса скачиваются с huggingface.co/rhasspy/piper-voices."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             } else {
                 Section(String(localized: "Голос озвучки (системный)")) {
@@ -200,6 +214,12 @@ struct SettingsView: View {
                             Text("\(voice.name) (\(voice.quality.label))").tag(voice.id)
                         }
                     }
+                    Button {
+                        state.previewSelectedVoice()
+                    } label: {
+                        Label(String(localized: "Прослушать голос"), systemImage: "play.circle")
+                    }
+                    .disabled(state.previewing)
                     if let voice = SystemVoices.bestVoice(for: state.targetVoiceLanguage) {
                         Text(String(localized: "Сейчас доступен:") + " \(voice.name) (\(voice.quality.label))")
                             .font(.caption)
@@ -228,7 +248,7 @@ struct SettingsView: View {
     /// otherwise a Download button.
     @ViewBuilder
     private func piperCatalogRow(_ voice: PiperVoiceCatalog.Voice) -> some View {
-        let installed = state.piperVoiceIDs(for: state.targetVoiceLanguage).contains(voice.id)
+        let installed = state.isPiperVoiceInstalled(voice)
         HStack {
             VStack(alignment: .leading, spacing: 1) {
                 Text(voice.id)

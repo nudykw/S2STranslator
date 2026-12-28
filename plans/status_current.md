@@ -63,12 +63,15 @@ plays to an explicit device without changing system settings.
    denis-medium voice, auto-speed verified — clamp floor 0.7, see the
    plan). Remaining: dependency bundling for distribution.
 3. **P03_06_voice_downloads** — ✅ implemented and verified 2026-12-28:
-   Settings → Languages → "Голос Piper" lists the 193-voice catalog for
-   the target language (huggingface.co/rhasspy/piper-voices) with a
-   Download button; a downloaded voice is selected automatically. Live
-   check: `ru_RU-irina-medium` (63 MB + json) downloaded with progress,
-   spoken by the pipeline, then removed and `target.voice` restored.
-   34 tests pass (4 new catalog tests).
+   Settings → Languages → "Голос Piper" lists the 193-voice catalog
+   (huggingface.co/rhasspy/piper-voices) with a Download button, a
+   language filter (`Язык голосов`: default = the translation language,
+   any language, or "Все языки (193)") and a `Прослушать голос` preview
+   button (Piper and system voices). A downloaded voice is selected
+   automatically when it matches the target language. Live check:
+   `ru_RU-irina-medium` (63 MB + json) downloaded with progress, preview
+   synthesized 47 357 samples, spoken by the pipeline, then removed and
+   `target.voice` restored. 35 tests pass (5 new).
 4. Phase 3 (rest) — on demand: model download progress, enhanced
    voices, source-app selection, etc.
 

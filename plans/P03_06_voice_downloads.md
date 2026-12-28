@@ -55,6 +55,19 @@ deep link. So the download itself is a Piper feature.
 - ✅ `SettingsView` (Голос Piper section): list of the catalog voices for
   the target language with a Download button / progress / "downloaded"
   checkmark; already-installed voices stay in the Pickers.
+- ✅ **Language filter + preview (added 2026-12-28, user request)**: the catalog
+  list has a `Язык голосов` Picker — default `.target` ("Как язык перевода (RU)",
+  follows the translation language), any single language (from the 60+ in the
+  catalog) or "Все языки (193)". `AppState.voiceCatalogFilter` /
+  `voiceCatalogVoices` / `voiceCatalogLanguageCodes`; `isPiperVoiceInstalled`
+  checks by voice, so the all-languages view is correct; a downloaded voice is
+  auto-selected only when it belongs to the current target language.
+  A `Прослушать голос` button (`AppState.previewSelectedVoice`) speaks
+  `VoiceSample.text(for:)` (short phrase per Apple language, English fallback)
+  with the selected voice (Piper `synthesize(voiceID:)` or `SpeechSynthesizerTTS`)
+  and plays it through a dedicated `AudioOutput`; works for both engine branches
+  and logs `preview: engine=… voice=… samples=…`. Verified live: piper preview
+  produced 47 357 samples for `ru_RU-irina-medium`.
 - ✅ Localization: new keys in `Localizable.xcstrings` for all 9 locales.
 - ✅ Tests: `PiperVoiceCatalogTests` (id parsing, repo path, url encoding,
   per-language filtering) — offline; downloader is exercised live.

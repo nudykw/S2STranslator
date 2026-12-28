@@ -272,3 +272,31 @@ UI before the pipeline has proven it works.
   as a hang. Test voice used: `ru_RU-irina-medium`.
 - System (AVSpeech) voices still cannot be downloaded by a third-party app;
   Settings points to Spoken Content → Manage Voices.
+
+### Voice catalog filter + preview (2026-12-28, follow-up)
+
+- **Filter**: `AppState.voiceCatalogFilter: VoiceCatalogFilter` (`.target` default,
+  `.language(code)`, `.all`) drives `voiceCatalogVoices`; Picker "Язык голосов" offers
+  "Как язык перевода (RU)" (follows config.target.language), every catalog language
+  with its count, and "Все языки (193)". Row install state must be checked per voice
+  (`isPiperVoiceInstalled(voice)` — `piperVoiceIDs(for: voice.language)`), not via the
+  target language, otherwise the all-languages view lies. A downloaded voice is
+  auto-selected only when `PiperVoiceCatalog.voice(id:)?.language == targetVoiceLanguage`
+  (downloading an en voice while targeting ru must not clobber `target.voice`).
+- **Preview**: `AppState.previewSelectedVoice()` synthesizes `VoiceSample.text(for:)`
+  (19 Apple languages + English fallback) with the selected voice — Piper
+  `synthesize(voiceID:)` or `SpeechSynthesizerTTS` depending on `engine.tts` — and plays
+  it via a separate `AudioOutput` (not the pipeline's). Logs
+  `preview: engine=… voice=… samples=…`. Button "Прослушать голос" in both engine
+  branches; disabled when no voice / already previewing.
+- **UI automation gotchas met here**: the Settings window can be *behind* the terminal
+  even after `NSRunningApplication.activate` — raise it explicitly with
+  `AXUIElementPerformAction(window, kAXRaiseAction)` (via System Events only
+  `set frontmost` did not stick). SwiftUI `Form` rows off the visible scroll area are
+  still in the AX tree but `AXPress` on them does nothing — scroll them into view
+  first (the window kept moving between runs, so re-read the frame before clicking).
+  To pick an item in a SwiftUI `Picker` (popup menu): click the popup and press the
+  `AXMenuItem` **in the same process** (a separate shell command deactivates the app
+  and the menu closes) — see /tmp/ax_menu_select pattern: activate → raise → find
+  `AXPopUpButton` by its value → CGEvent click its center → walk `AXWindows` children
+  for `AXMenuItem` with the wanted title → `AXPress`.
