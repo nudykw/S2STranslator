@@ -183,3 +183,56 @@ UI before the pipeline has proven it works.
   will not restart (`launchctl` status −6) and even `en→ru` stops.
   Workaround: reboot / remove+re-add Ukrainian in "Translation
   languages…"; en→ru and es→ru confirmed working.
+
+## Screenshots of the UI (README) — done 2026-12-28
+
+`docs/screenshots/{popover,settings,onboarding}.{en,uk}.png`, embedded in `README.md`
+(English set) and `README.uk.md` (Ukrainian set).
+
+- **Accessibility is what unlocks UI automation on this Mac.** On macOS 27 the old
+  Accessibility permission lives under Privacy & Security → "System & App Protection
+  Override" (add `/Applications/WezTerm.app` with `+`, then confirm "Allow System & App
+  Protection Override"). Check with `AXIsProcessTrusted()` in a Swift helper —
+  `osascript ... System Events` only works after that.
+- **The S2STranslator menu-bar icon is usually hidden in the overflow**: the bar shows
+  an `AXButton` "Show Hidden Menu Bar Items" (pid `MenuBarAgent`). Press it
+  (`AXUIElementCopyElementAtPosition` at the bar, `kAXPressAction`), then find the
+  element whose pid is the app's (`AXUIElementGetPid` from a scan of the bar), press or
+  `CGEvent`-click its centre → the popover window appears (`CGWindowList` layer ≈ 101,
+  320 pt wide). `screencapture -x -o -l <windowID>` grabs just that window (2× retina).
+  Restore the bar afterwards (press the "Hide Menu Bar Items" button).
+- **Settings**: press the gear button in the popover (`AXButton` description is the
+  SF Symbol name: "Gear Shape" / "Форма Шестірні"), then the toolbar `AXButton`s have
+  titles `General/Languages/Audio/About` (uk: `Основні/Мови/Звук/Про програму`).
+  The General/Audio forms scroll — a screenshot cuts the last section.
+- **Live transcript in the popover**: restart the pipeline first (press Stop then
+  Start) — that resets `LanguageTracker` to auto, otherwise the tracker stays locked on
+  the language of whatever video was playing. Then `say -v Samantha "..."` and poll
+  `osascript -e 'tell application "System Events" to tell process "S2STranslator" to get value of every static text of group 1 of window 1'`
+  every 0.2 s until the phrase appears; `screencapture -l` immediately (the next
+  (hallucinated) phrase overwrites it within ~2 s).
+  **Trap**: Stop/Start mid-transcription leaves a stale `errorMessage` banner
+  ("Speech recognition error: … CancellationError") — `errorMessage` is never reset to
+  nil in `AppState`; restart the app to clear it before shooting.
+- **Onboarding** only shows when Screen Recording is missing. Don't revoke the real
+  app's permission: copy the bundle to `/tmp/S2STShots.app`, set
+  `CFBundleIdentifier local.s2st.translator.shots` with `PlistBuddy`,
+  `codesign --force --deep -s -`, `open` it (optionally
+  `open -a /tmp/S2STShots.app --args -AppleLanguages "(uk)"`), shoot the "Ласкаво
+  просимо"/"Welcome" window, `pkill -f /tmp/S2STShots.app`.
+- **App UI language** is the app-level default `local.s2st.translator` →
+  `AppleLanguages` array (Settings writes it): `defaults write local.s2st.translator
+  AppleLanguages -array en` + relaunch; restore `uk` after. A fresh copy with a new
+  bundle id picks the system language (en-US first → English).
+- **Verify a screenshot without own vision**: OCR it with `tools/ocr.swift` (macOS
+  Vision `VNRecognizeTextRequest`, ru/uk/en), and/or ask the local vision slot
+  `muse-glimmer-1.5-30b-vision-262k` via `http://100.65.73.101:8080/v1/chat/completions`
+  (base64 `image_url`; the aorus hostname sometimes fails to resolve over MagicDNS —
+  use the IP).
+- **Known localization gap (not fixed yet)**: 10 strings are used in the app but absent
+  from `Localizable.xcstrings`, so they always render in Russian (the literal key) in
+  en/uk UI: `Голос`, `Запуск`, `Запускать при входе в систему`,
+  `Лучший автоматически`, `Не поддерживается`, `Распознавание речи`,
+  `Сейчас доступен: \(voice.name) (\(voice.quality.label))`, `Скачать пакет`,
+  `Установлен`, `— папка голосов Piper (можно открыть в Finder).` Adding them needs a
+  rebuild, and a rebuild resets the app's Screen Recording TCC permission (see below).
