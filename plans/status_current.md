@@ -1,10 +1,11 @@
 # Current status
 
-> **Last check: 2026-12-27** — Phase 1 (Python MVP) and Phase 2 (native
-> stage) accepted; P03_05 (Piper TTS in the native app) implemented and
-> accepted live.
+> **Last check: 2026-12-28** — Phase 1 (Python MVP) and Phase 2 (native
+> stage) accepted; P03_05 (Piper TTS), P03_06 (in-app voice downloads),
+> P03_07 (direct speech-to-speech, Gemini Live Translate) and P03_08
+> (TinyASR STT) implemented and verified live.
 
-## Verification snapshot (2026-12-27)
+## Verification snapshot (2026-12-28)
 
 ### Python MVP (Phase 1)
 
@@ -12,7 +13,7 @@
 |---|---|---|
 | Environment | `mvp/.venv` (Python 3.14) | ✅ all extras, `requirements.lock` (85 packages) |
 | Config/environment | `.venv/bin/python -m s2st --config config.example.yaml --check` | ✅ fully green (BlackHole, Silero, Whisper, Argos pairs, Piper voices) |
-| Tests | `.venv/bin/python -m pytest -q` | ✅ **44 passed** |
+| Tests | `.venv/bin/python -m pytest -q` | ✅ **53 passed** |
 | Live run | `python -m s2st --run` on YouTube | ✅ translation heard, pause **3 s**, "tail" **4 s** |
 
 ### Native stage (Phase 2)
@@ -20,7 +21,7 @@
 | Check | Command | Result |
 |---|---|---|
 | Build | `native: swift build` | ✅ Build complete (`S2STCore` + `s2st`) |
-| Tests | `native: swift test` | ✅ **30 passed** (config, `LanguageTracker`, resampler, WAV, translation, TTS, mixer, Piper) |
+| Tests | `native: swift test` | ✅ **54 passed** (config, `LanguageTracker`, resampler, WAV, translation, TTS, mixer, Piper, S2S, TinyASR) |
 | MVP config | `s2st check-config mvp/config.example.yaml` | ✅ valid, values match |
 | STT | `s2st stt --file mvp/smoke_capture.wav --model small` | ✅ language `ru`, text correct; 1.04 s on a 10 s file |
 | STT latency | 2 s phrases, warm | ✅ **0.44 s** (`small`), en 0.56, de 0.54, uk 0.65; 1.0 s threshold not exceeded |
@@ -78,7 +79,8 @@ plays to an explicit device without changing system settings.
    Translate: `engine.mode: direct`, Keychain key + guided setup in
    Settings (Validate → «Ключ робочий»), `s2st s2s` probe, live
    check ru→uk 10 s phrase → 8.25 s speech, en→uk 7 s → 5.75 s,
-   pipeline 2.5–3.0 s/phrase. 45 native + 53 MVP tests green.
+   pipeline 2.5–3.0 s/phrase; direct mode switched to one continuous
+   `GeminiLiveStream` session (no 2 s fragments). 54 native + 53 MVP tests green.
    Cascade stays the default.
 5. **P03_08_tinyasr_stt** — ✅ done 2026-12-28. G0 PASS (builds in
    14 s), G1 PASS: WER ru 0.00% / uk 5.45% / en 1.85% (WhisperKit
@@ -87,7 +89,7 @@ plays to an explicit device without changing system settings.
    via tinylid. Integrated: `CTinyASR` + `TinyASRSTT`, `engine.stt:
    tinyasr` (default whisperkit), in-app model download, CLI
    `s2st stt --engine tinyasr`, Settings UI. GPL-3.0-or-later noted
-   in THIRD_PARTY_LICENSES. 51 native + 53 MVP tests green.
+   in THIRD_PARTY_LICENSES. 54 native + 53 MVP tests green.
 6. Phase 3 (rest) — on demand: model download progress, enhanced
    voices, source-app selection, etc.
 
@@ -98,7 +100,7 @@ plays to an explicit device without changing system settings.
 | P00 — research + scaffold | ✅ done |
 | P01 — Python MVP | ✅ done (P01_01–P01_08), accepted |
 | P02 — native stage | ✅ accepted (P02_01–P02_07) |
-| P03 — improvements | ⏳ on demand (P03_05 ✅, P03_06 ✅) |
+| P03 — improvements | ⏳ on demand (P03_05 ✅, P03_06 ✅, P03_07 ✅, P03_08 ✅) |
 
 ## Links
 

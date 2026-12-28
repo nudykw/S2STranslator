@@ -52,9 +52,12 @@ text) was audited and spiked in 2026-12-28 (see
 | Qwen3-Omni-30B | ❌ no `uk`, 70.5 GB | CUDA only | excluded |
 | **Gemini Live Translate** (`gemini-4-live-translate`) | ✅ verified | WebSocket, server-side | **shipped** — `engine.mode: direct`, API key in Keychain, free tier, default off |
 
-The shipped mode (`native/Sources/S2STCore/S2S/`) opens one
-`BidiGenerateContent` WebSocket session per phrase: 16 kHz PCM in,
-24 kHz PCM out (resampled to 16 kHz), `echoTargetLanguage: false`.
+The shipped mode (`native/Sources/S2STCore/S2S/`) keeps ONE persistent
+`BidiGenerateContent` WebSocket session (`GeminiLiveStream`): capture
+chunks stream in as 16 kHz PCM, translated 24 kHz PCM streams back
+(resampled to 16 kHz) — no VAD slicing (a per-phrase variant produced
+chopped fragments; `GeminiLiveTranslate` per-phrase + silence-based end
+stays for the `s2st s2s` CLI probe), `echoTargetLanguage: false`.
 No local weights, no Python — but audio leaves the Mac, which is why
 it is opt-in and the Settings section warns about it.
 

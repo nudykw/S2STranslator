@@ -10,7 +10,11 @@ spoken voice. First read this file, `plans/status_current.md` and
 - **Phase 1 (Python MVP) and Phase 2 (native Swift app) are complete and
   accepted.** `mvp/` is a working end-to-end pipeline; `native/` is the
   menu-bar app installed at `/Applications/S2STranslator.app`.
-  `P03_05` (Piper TTS in the native app) is done and verified live.
+  P03_05 (Piper TTS), P03_06 (in-app voice downloads), P03_07 (direct
+  speech-to-speech, Gemini Live Translate, opt-in `engine.mode: direct`)
+  and P03_08 (TinyASR alternative STT, `engine.stt: tinyasr`) are done
+  and verified live; details in `plans/status_current.md` and
+  `.pi/skills/s2st-native/SKILL.md`.
 - Work strictly by the plans in `plans/` (same scheme as ai-gateway).
   Start with the first unfinished plan from `plans/status_current.md`
   (alphabetical order = execution order) and mark completed work
@@ -58,6 +62,8 @@ python3.14 -m venv .venv && .venv/bin/pip install -e '.[audio,stt,mt,tts,dev]'
 .venv/bin/python -m pytest -q
 
 cd native
+./scripts/fetch_onnxruntime.sh  # once: ONNX Runtime bundle (Vendor/, gitignored)
+./scripts/fetch_tinyasr.sh      # once: libtinyasr.a + TinyASR models (Vendor/, gitignored)
 swift test
 ./scripts/build_app.sh          # xcodegen → xcodebuild → sign → /Applications
 ```

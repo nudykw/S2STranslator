@@ -51,7 +51,7 @@ capture → voice recognition → translation → voice, entirely locally.
   want to hear both.
 - **Local-first, nothing bundled.** Models, translation packs and
   voices download from inside the app on first use; the app ships code
-  only. No Python, no Ollama, no cloud keys.
+  only. No Python, no Ollama, no mandatory cloud keys.
 - **Optional direct speech-to-speech (cloud).** Switch the mode to
   direct voice-to-voice (Gemini Live Translate, free tier): speech in,
   translated speech out — no transcript. Off by default; the API key
