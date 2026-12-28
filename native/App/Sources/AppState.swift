@@ -27,7 +27,12 @@ final class AppState: ObservableObject {
     }
 
     @Published var config: Config {
-        didSet { persist() }
+        didSet {
+            persist()
+            if pipeline != nil, Self.requiresPipelineRestart(old: oldValue, new: config) {
+                schedulePipelineRestart()
+            }
+        }
     }
     @Published var status: Status = .idle
     @Published var lastPhrase: String = ""
@@ -48,6 +53,18 @@ final class AppState: ObservableObject {
     @Published var voiceCatalogFilter: VoiceCatalogFilter = .target
     @Published var previewing = false
 
+    // Direct speech-to-speech (P03_07 Stage 3): Gemini API key lives
+    // only in the Keychain, never in config.yaml.
+    let apiKeyStore = KeychainAPIKeyStore()
+    @Published var hasGeminiKey: Bool
+    @Published var geminiKeyField = ""
+    @Published var validatingGeminiKey = false
+    @Published var geminiKeyValidated: Bool?
+
+    // TinyASR STT (P03_08): model pack in Application Support/Models/TinyASR.
+    @Published var tinyasrModelsPresent: Bool
+    @Published var tinyasrDownloadProgress: Double?
+
     /// Which languages the Piper voice catalog list shows: the translation
     /// language (default), one explicit language, or all of them.
     enum VoiceCatalogFilter: Hashable {
@@ -65,12 +82,22 @@ final class AppState: ObservableObject {
     @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     init() {
-        if let url = try? AppPaths.configURL,
-           let loaded = try? Config.load(from: url) {
-            config = loaded
+        if let url = try? AppPaths.configURL {
+            if let loaded = try? Config.load(from: url) {
+                config = loaded
+            } else if let repaired = Config.loadRepairing(from: url) {
+                // Stale voice id for the chosen language (e.g. the language
+                // was switched in Settings): keep the rest of the config.
+                config = repaired
+                try? repaired.save(to: url)
+            } else {
+                config = Config()
+            }
         } else {
             config = Config()
         }
+        hasGeminiKey = apiKeyStore.hasKey
+        tinyasrModelsPresent = TinyASRSTT.modelsInstalled()
         try? AppPaths.ensureDirectories()
         refreshPermission()
         refreshApps()
@@ -139,6 +166,52 @@ final class AppState: ObservableObject {
     }
 
     // MARK: - Config
+
+    private var restartTask: Task<Void, Never>?
+
+    /// Settings that the running Pipeline reads only at start — a change
+    /// must restart it, otherwise the old engine keeps running silently
+    /// (e.g. switched direct → cascade but still heard Gemini fragments).
+    static func requiresPipelineRestart(old: Config, new: Config) -> Bool {
+        old.engine.stt != new.engine.stt
+            || old.engine.sttModel != new.engine.sttModel
+            || old.engine.mt != new.engine.mt
+            || old.engine.tts != new.engine.tts
+            || old.engine.mode != new.engine.mode
+            || old.engine.s2sBackend != new.engine.s2sBackend
+            || old.engine.chunkSeconds != new.engine.chunkSeconds
+            || old.source.language != new.source.language
+            || old.source.app != new.source.app
+            || old.target.language != new.target.language
+            || old.audio.captureDevice != new.audio.captureDevice
+            || old.audio.outputDevice != new.audio.outputDevice
+    }
+
+    private func schedulePipelineRestart() {
+        restartTask?.cancel()
+        restartTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled, let self, self.pipeline != nil else { return }
+            self.stopPipeline()
+            self.startPipeline()
+        }
+    }
+
+    /// After the translation language changes: drop a Piper voice that
+    /// belongs to another language (otherwise the config becomes invalid
+    /// and is rejected on the next launch).
+    func fixTargetVoice() {
+        let language = config.target.language.lowercased()
+        guard language == "ru" || language == "uk" else { return }
+        let prefix = language == "ru" ? "ru_RU-" : "uk_UA-"
+        let voice = config.target.voice
+        if voice.isEmpty || voice.hasPrefix("com.apple.") { return }
+        if !voice.hasPrefix(prefix) {
+            let ids = piperVoiceIDs(for: language)
+            config.target.voice = ids.first
+                ?? (language == "ru" ? "ru_RU-denis-medium" : "uk_UA-lada-medium")
+        }
+    }
 
     private func persist() {
         do {
@@ -396,6 +469,76 @@ final class AppState: ObservableObject {
         pipeline = nil
         status = .idle
         errorMessage = nil
+    }
+
+    // MARK: - TinyASR models (P03_08)
+
+    func downloadTinyASRModels() async {
+        tinyasrDownloadProgress = 0
+        do {
+            try await TinyASRModelDownloader.download(into: AppPaths.tinyasrModelsDir) { [weak self] fraction in
+                Task { @MainActor in self?.tinyasrDownloadProgress = fraction }
+            }
+            tinyasrModelsPresent = TinyASRSTT.modelsInstalled()
+            tinyasrDownloadProgress = nil
+        } catch {
+            errorMessage = error.localizedDescription
+            tinyasrDownloadProgress = nil
+        }
+    }
+
+    // MARK: - Direct speech-to-speech (Gemini Live Translate)
+
+    func openGeminiApiKeyPage() {
+        if let url = URL(string: "https://aistudio.google.com/apikey") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func pasteGeminiKeyFromClipboard() {
+        let text = NSPasteboard.general.string(forType: .string)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !text.isEmpty else {
+            errorMessage = String(localized: "В буфере обмена нет текста")
+            return
+        }
+        geminiKeyField = text
+        saveGeminiKey()
+    }
+
+    func saveGeminiKey() {
+        do {
+            try apiKeyStore.save(geminiKeyField)
+            geminiKeyField = ""
+            hasGeminiKey = true
+            geminiKeyValidated = nil
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func deleteGeminiKey() {
+        try? apiKeyStore.delete()
+        hasGeminiKey = false
+        geminiKeyValidated = nil
+    }
+
+    func validateGeminiKey() async {
+        guard let apiKey = apiKeyStore.key() else {
+            errorMessage = String(localized: "Нет сохранённого ключа Gemini")
+            return
+        }
+        validatingGeminiKey = true
+        defer { validatingGeminiKey = false }
+        do {
+            try await GeminiLiveTranslate.validate(apiKey: apiKey, target: config.target.language)
+            geminiKeyValidated = true
+            errorMessage = nil
+        } catch {
+            geminiKeyValidated = false
+            errorMessage = error.localizedDescription
+        }
     }
 
     func togglePause() {

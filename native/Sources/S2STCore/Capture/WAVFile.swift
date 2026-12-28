@@ -37,7 +37,9 @@ public enum WAVFile {
         var offset = 12
         while offset + 8 <= data.count {
             let id = data[offset..<(offset + 4)]
-            let size = Int(data[offset + 4..<(offset + 8)].withUnsafeBytes { $0.load(as: UInt32.self) })
+            let size = Int(data[offset + 4..<(offset + 8)].withUnsafeBytes {
+                UInt32(littleEndian: $0.loadUnaligned(as: UInt32.self))
+            })
             let payloadStart = offset + 8
             if id == Data("data".utf8) {
                 let end = min(data.count, payloadStart + size)
@@ -46,7 +48,7 @@ public enum WAVFile {
                 var index = payloadStart
                 while index + 2 <= end {
                     let raw = data[index..<(index + 2)].withUnsafeBytes {
-                        $0.load(as: Int16.self)
+                        Int16(littleEndian: $0.loadUnaligned(as: Int16.self))
                     }
                     result.append(Float(raw) / Float(Int16.max))
                     index += 2

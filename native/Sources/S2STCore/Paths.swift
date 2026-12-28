@@ -22,6 +22,11 @@ public enum AppPaths {
         root.appendingPathComponent("Voices", isDirectory: true)
     }
 
+    /// TinyASR model files (P03_08): en-ru-uk.tzf, silero_vad.onnx, tinylid.bin.
+    public static var tinyasrModelsDir: URL {
+        modelsDir.appendingPathComponent("TinyASR", isDirectory: true)
+    }
+
     public static func ensureDirectories() throws {
         for dir in [root, modelsDir, voicesDir] {
             try FileManager.default.createDirectory(

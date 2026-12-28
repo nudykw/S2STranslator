@@ -9,7 +9,8 @@ licenses are permissive except where noted.
 
 | Component | Version | License | How it is used |
 |---|---|---|---|
-| [WhisperKit](https://github.com/argmaxinc/WhisperKit) | 1.2.0 | MIT | STT (CoreML Whisper models) |
+| [WhisperKit](https://github.com/argmaxinc/WhisperKit) | 1.2.0 | MIT | STT (CoreML Whisper models) — default engine |
+| **TinyASR** (libtinyasr.a + en-ru-uk/tinylid/silero_vad packs) | 0.1.0 (repo 2026-12-28) | **GPL-3.0-or-later** | Optional STT engine (`engine.stt: tinyasr`); built/fetched by `native/scripts/fetch_tinyasr.sh`, models downloaded in-app; see note below |
 | [Yams](https://github.com/jpsim/Yams) | 6.4.1 | MIT | YAML config load/dump |
 | [FluidAudio](https://github.com/FluidInference/FluidAudio) | 0.9.1 | Apache-2.0 | Silero VAD (CoreML) |
 | [swift-argument-parser](https://github.com/apple/swift-argument-parser) | 1.8.2 | Apache-2.0 | Transitive (WhisperKit) |
@@ -68,3 +69,14 @@ above: the Python package is MIT, its espeak-ng component is GPLv3.
 - **XTTS-v2** — CPML (non-commercial) license; Phase 3 only after a
   license review (see `plans/P03_02_voice_cloning.md`).
 - **Edge-TTS** — cloud, breaks the local-first requirement.
+
+### Note on TinyASR (GPL-3.0-or-later)
+
+TinyASR (`github.com/dkaraush/tinyasr`, models `huggingface.co/TelegramMessenger/TinyASR`)
+is GPL-3.0-or-later — both the library and the model files. It is an
+*optional* engine: a build that includes it (`CTinyASR` + `Vendor/tinyasr`)
+links `libtinyasr.a`, so that binary is distributed under the terms of
+the GPLv3 for the TinyASR component (same approach as espeak-ng above).
+The repository's own source stays MIT; headers in
+`native/Sources/CTinyASR/include/` are copied from the upstream repo and
+carry its GPL-3.0 header.

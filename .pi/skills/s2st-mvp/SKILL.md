@@ -1,6 +1,6 @@
 ---
 name: s2st-mvp
-description: Implement the Python MVP of S2STranslator (real-time speech-to-speech translation on macOS, targets ru/uk only): BlackHole capture, VAD, Whisper STT, Argos MT, Piper TTS, mixer. Use when working in ~/Projects/MacOS/S2STranslator on mvp/, adding an engine implementation behind the existing protocols, or fixing latency/config issues. Always read AGENTS.md, plans/status_current.md and plans/P01_phase_python_mvp.md first.
+description: "Implement the Python MVP of S2STranslator (real-time speech-to-speech translation on macOS, targets ru/uk only): BlackHole capture, VAD, Whisper STT, Argos MT, Piper TTS, mixer. Use when working in ~/Projects/MacOS/S2STranslator on mvp/, adding an engine implementation behind the existing protocols, or fixing latency/config issues. Always read AGENTS.md, plans/status_current.md and plans/P01_phase_python_mvp.md first."
 ---
 
 # S2STranslator — Python MVP

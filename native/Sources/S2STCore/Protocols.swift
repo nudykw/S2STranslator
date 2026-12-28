@@ -45,6 +45,9 @@ public protocol AudioCapture: AnyObject, Sendable {
 }
 
 public protocol STT: AnyObject, Sendable {
+    /// Load / download the model(s) once. Slow (WhisperKit CoreML compile)
+    /// or instant (TinyASR static models).
+    func load() async throws
     /// `language == nil` or "auto" → detect the spoken language.
     func transcribe(samples: [Float], language: String?) async throws -> Transcript
 }
@@ -58,4 +61,14 @@ public struct Transcript: Sendable, Equatable {
         self.text = text
         self.detectedLanguage = detectedLanguage
     }
+}
+
+/// Direct speech-to-speech translation (P03_07): a phrase of audio in,
+/// translated speech out, with no intermediate text. The local engine
+/// was closed at Stage 1 (MPS numerics broken, CPU too slow); the
+/// only backend is the Gemini Live Translate API (`engine.mode: direct`).
+public protocol SpeechToSpeech: AnyObject, Sendable {
+    /// Translate mono 16 kHz Float32 speech into ``target`` (ISO 639-1).
+    /// Returns mono 16 kHz Float32 speech.
+    func translate(samples: [Float], target: String) async throws -> [Float]
 }

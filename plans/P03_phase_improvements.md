@@ -19,6 +19,8 @@ Phase 2 (native stage) done and accepted.
 | [P03_04_subtitles](P03_04_subtitles.md) | Subtitle mode (text overlay, no voice) | ⏳ |
 | [P03_05_piper_tts_native](P03_05_piper_tts_native.md) | Piper TTS in the native app (additional voice engine) | ✅ |
 | [P03_06_voice_downloads](P03_06_voice_downloads.md) | In-app Piper voice downloads | ✅ |
+| [P03_07_direct_s2s](P03_07_direct_s2s.md) | Direct speech-to-speech (additional capability; Gemini Live Translate, local track closed at G1) | ✅ |
+| [P03_08_tinyasr_stt](P03_08_tinyasr_stt.md) | TinyASR as an STT engine candidate (33 MB models; gates G0/G1 passed, integrated) | ✅ |
 
 ## Phase acceptance criteria
 

@@ -39,10 +39,11 @@ public final class Pipeline: @unchecked Sendable {
     private let config: Config
     private var capture: (any AudioCapture)?
     private var vad: SileroVAD?
-    private let stt: WhisperKitSTT
+    private let stt: any STT
     private let translator = AppleTranslator()
     private let tts = SpeechSynthesizerTTS()
     private let piper: PiperTTS?
+    private var s2sStream: GeminiLiveStream?
     private var output: AudioOutput?
     private var captureTask: Task<Void, Never>?
     private var processTask: Task<Void, Never>?
@@ -55,14 +56,21 @@ public final class Pipeline: @unchecked Sendable {
 
     public init(config: Config) {
         self.config = config
-        self.stt = WhisperKitSTT(model: config.engine.sttModel)
+        if config.engine.stt.lowercased() == TinyASRSTT.engineName {
+            self.stt = TinyASRSTT()
+        } else {
+            self.stt = WhisperKitSTT(model: config.engine.sttModel)
+        }
         let pinned: String?
         switch config.source.language.lowercased() {
         case "auto", "": pinned = nil
         default: pinned = config.source.language
         }
         self.tracker = LanguageTracker(pinnedLanguage: pinned)
-        if config.engine.tts.lowercased() == "piper" {
+        if config.engine.mode.lowercased() == "direct" {
+            // Direct speech-to-speech (P03_07 Stage 3): no STT/MT/TTS.
+            self.piper = nil
+        } else if config.engine.tts.lowercased() == "piper" {
             self.piper = try? PiperTTS()
         } else {
             self.piper = nil
@@ -81,14 +89,22 @@ public final class Pipeline: @unchecked Sendable {
             throw PipelineError.noPermission
         }
 
-        // 1. VAD (Silero via FluidAudio)
-        if vad == nil {
-            vad = try await SileroVAD.load(maxSpeechDuration: config.engine.chunkSeconds)
-        }
-        let vadInstance = vad!
+        let directMode = config.engine.mode.lowercased() == "direct"
 
-        // 2. STT model (slow: several seconds on first load)
-        try await stt.load()
+        // 1. VAD (Silero via FluidAudio) — not needed in direct streaming mode.
+        var vadInstance: SileroVAD?
+        if !directMode {
+            if vad == nil {
+                vad = try await SileroVAD.load(maxSpeechDuration: config.engine.chunkSeconds)
+            }
+            vadInstance = vad
+        }
+
+        // 2. STT model (slow: several seconds on first load).
+        // Direct mode skips it: no intermediate text at all.
+        if !directMode {
+            try await stt.load()
+        }
 
         // 3. Output
         let out = try AudioOutput(deviceName: config.audio.outputDevice)
@@ -109,6 +125,33 @@ public final class Pipeline: @unchecked Sendable {
         let capturer = CoreAudioTapsCapture(target: target)
         try await capturer.start()
         capture = capturer
+
+        // Direct mode: one continuous Gemini Live Translate session
+        // (no VAD slicing — a per-2 s-phrase translation sounded like
+        // chopped fragments).
+        var directStream: GeminiLiveStream?
+        if directMode {
+            let targetLanguage = Self.resolveDirectTarget(config.target.language)
+            let stream = GeminiLiveStream(keyStore: KeychainAPIKeyStore(), target: targetLanguage)
+            let gain = Float(config.audio.mixer.master * config.audio.mixer.translation)
+            let sink = out
+            stream.onAudio = { samples in
+                var scaled = samples
+                if gain != 1 {
+                    for index in scaled.indices { scaled[index] *= gain }
+                }
+                sink.enqueue(scaled)
+            }
+            stream.onError = { [weak self] message in
+                self?.emit(.error(message))
+            }
+            if config.audio.mixer.source > 0 {
+                emit(.warning("Direct streaming mode: the original is not mixed in (source gain is ignored)"))
+            }
+            stream.start()
+            self.s2sStream = stream
+            directStream = stream
+        }
 
         let mailbox = phraseMailbox
         stateLock.withLock {
@@ -143,8 +186,12 @@ public final class Pipeline: @unchecked Sendable {
                         let peak = chunk.map { abs($0) }.max() ?? 0
                         Self.debugLog("capture alive: chunks=\(chunkCounter) peak=\(String(format: "%.3f", peak))")
                     }
-                    if self.isPaused { await vadInstance.reset(); continue }
-                    let phrases = await vadInstance.feed(chunk)
+                    if let directStream {
+                        if !self.isPaused { directStream.feed(chunk) }
+                        continue
+                    }
+                    if self.isPaused { await vadInstance!.reset(); continue }
+                    let phrases = await vadInstance!.feed(chunk)
                     if Self.debug, !phrases.isEmpty { Self.log("VAD phrases: \(phrases.map(\.count))") }
                     for phrase in phrases { mailbox.yield(phrase) }
                 } catch {
@@ -153,8 +200,10 @@ public final class Pipeline: @unchecked Sendable {
                     break
                 }
             }
-            let tail = await vadInstance.flush()
-            for phrase in tail { mailbox.yield(phrase) }
+            if let vadInstance {
+                let tail = await vadInstance.flush()
+                for phrase in tail { mailbox.yield(phrase) }
+            }
             mailbox.finish()
         }
 
@@ -190,6 +239,8 @@ public final class Pipeline: @unchecked Sendable {
         }
         capture = nil
         processTask?.cancel()
+        s2sStream?.stop()
+        s2sStream = nil
         output?.stop()
         output = nil
         emit(.stopped)
@@ -339,6 +390,15 @@ public final class Pipeline: @unchecked Sendable {
     /// Target language resolution (D11): "auto" → system language if its
     /// MT pack is installed and differs from the source; otherwise `ru`
     /// (if != source); otherwise `uk`.
+    /// Target for direct mode (no source language known — there is no STT):
+    /// explicit code, else the system language when it is ru/uk, else ru.
+    public static func resolveDirectTarget(_ requested: String) -> String {
+        let code = requested.lowercased()
+        if code != "auto" && !code.isEmpty { return code }
+        let system = Locale.current.language.languageCode?.identifier.lowercased() ?? "ru"
+        return (system == "ru" || system == "uk") ? system : "ru"
+    }
+
     public static func resolveTarget(requested: String, source: String) async -> String {
         let code = requested.lowercased()
         if code != "auto" && !code.isEmpty { return code }
@@ -363,11 +423,18 @@ final class PhraseMailbox: @unchecked Sendable {
 
     func yield(_ phrase: [Float]) {
         lock.lock()
+        // If a consumer is already waiting, hand the phrase straight
+        // over — do NOT also keep it in `latest`, or the next `next()`
+        // call would return the same phrase a second time (duplicate
+        // processing, observed in the logs 2026-12-28).
+        if let w = waiter {
+            waiter = nil
+            lock.unlock()
+            w.resume(returning: phrase)
+            return
+        }
         latest = phrase
-        let w = waiter
-        waiter = nil
         lock.unlock()
-        w?.resume(returning: phrase)
     }
 
     func next() async -> [Float]? {

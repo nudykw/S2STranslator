@@ -26,6 +26,10 @@ capture → voice recognition → translation → voice, entirely locally.
 - **Detects the language by itself.** WhisperKit recognizes speech in
   ~99 languages and figures out which one is playing — no need to tell
   it in advance. Pin a source language if you prefer.
+- **Choice of STT engine.** WhisperKit (CoreML, default) or **TinyASR**
+  — a 33 MB `en-ru-uk` pack (Telegram, GPL-3.0-or-later) that loads in
+  0.1 s and in our tests matched Whisper large-v3-turbo on Ukrainian
+  and beat Whisper small on Russian; downloaded from Settings.
 - **Pick what to translate.** Choose one app (YouTube, VLC, Zoom…) or
   capture all system audio. No virtual audio driver needed — capture
   uses Core Audio Taps (macOS 14.2+), with ScreenCaptureKit as fallback.
@@ -48,6 +52,11 @@ capture → voice recognition → translation → voice, entirely locally.
 - **Local-first, nothing bundled.** Models, translation packs and
   voices download from inside the app on first use; the app ships code
   only. No Python, no Ollama, no cloud keys.
+- **Optional direct speech-to-speech (cloud).** Switch the mode to
+  direct voice-to-voice (Gemini Live Translate, free tier): speech in,
+  translated speech out — no transcript. Off by default; the API key
+  lives only in the Keychain, and the Settings page walks you through
+  getting it and validating it. The local cascade stays the default.
 - **Runs in 9 UI languages** (en, uk, ru, de, fr, es, pt, zh-Hans, ja),
   optional launch at login, onboarding that walks through permissions
   with deep-links into System Settings.

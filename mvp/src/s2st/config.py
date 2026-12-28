@@ -60,6 +60,8 @@ class EngineConfig:
     tts_length_scale: float = 1.0  # manual speed when tts_auto_speed is off
     chunk_seconds: float = 2.0
     latency_profile: str = "balanced"  # balanced | low-latency | quality
+    mode: str = "cascade"  # cascade | direct (direct = S2ST, P03_07)
+    s2s_backend: str = "seamless-m4t"  # seamless-m4t (direct mode only)
 
 
 @dataclass
@@ -121,6 +123,14 @@ def load_config(path: str | Path) -> AppConfig:
     if not isinstance(chunk, (int, float)) or isinstance(chunk, bool) or float(chunk) <= 0:
         raise ConfigError(f"engine.chunk_seconds: expected a positive number, got {chunk!r}")
 
+    mode = str(eng.get("mode", "cascade"))
+    if mode not in ("cascade", "direct"):
+        raise ConfigError(f"engine.mode: expected cascade or direct, got {mode!r}")
+
+    s2s_backend = str(eng.get("s2s_backend", "seamless-m4t"))
+    if s2s_backend != "seamless-m4t":
+        raise ConfigError(f"engine.s2s_backend: expected seamless-m4t, got {s2s_backend!r}")
+
     length_scale = eng.get("tts_length_scale", 1.0)
     if not isinstance(length_scale, (int, float)) or isinstance(length_scale, bool) \
             or not 0.5 <= float(length_scale) <= 2.0:
@@ -149,5 +159,7 @@ def load_config(path: str | Path) -> AppConfig:
             tts_length_scale=float(length_scale),
             chunk_seconds=float(chunk),
             latency_profile=str(eng.get("latency_profile", "balanced")),
+            mode=mode,
+            s2s_backend=s2s_backend,
         ),
     )

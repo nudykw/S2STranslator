@@ -7,7 +7,7 @@ import S2STCore
 ///   s2st list-apps
 ///   s2st check-config [path]
 ///   s2st capture --seconds 10 --out capture.wav [--app <bundleID>|--pid <pid>] [--source taps|sckit]
-///   s2st stt --file capture.wav [--model small] [--language auto]
+///   s2st stt --file capture.wav [--engine whisperkit|tinyasr] [--model small] [--language auto]
 
 private final class Box<T>: @unchecked Sendable {
     var value: T?
@@ -48,6 +48,8 @@ struct S2STCLI {
                 try say(args: rest)
             case "vad":
                 try await vad(args: rest)
+            case "s2s":
+                try await s2s(args: rest)
             case "run":
                 try await run(args: rest)
             case "-h", "--help", "help":
@@ -69,13 +71,14 @@ struct S2STCLI {
       s2st list-apps
       s2st check-config [path]   (defaults to mvp/config.example.yaml)
       s2st capture --seconds 10 --out capture.wav [--app <bundleID>|--pid <pid>] [--source taps|sckit]
-      s2st stt --file capture.wav [--model small] [--language auto]
+      s2st stt --file capture.wav [--engine whisperkit|tinyasr] [--model small] [--language auto]
       s2st play --file capture.wav [--device "MacBook Pro Speakers"]
       s2st languages
       s2st translate --text "..." --source ru --target en
       s2st voices [--language ru]
       s2st say --text "..." --language ru [--out say.wav] [--target-duration 1.5]
       s2st vad --file capture.wav [--chunk 2.0]
+      s2st s2s --file capture.wav --target uk [--out translated.wav] [--validate]
       s2st run --config config.yaml [--seconds 20]
       s2st permissions
     """
@@ -221,6 +224,34 @@ struct S2STCLI {
                 try? await Task.sleep(nanoseconds: UInt64.max)
             } onCancel: { pipeline.stop() }
         }
+    }
+
+    /// Direct speech-to-speech probe (P03_07 Stage 3): translate a
+    /// WAV file with Gemini Live Translate and write the result.
+    /// `--validate` only checks the stored API key (setup handshake).
+    static func s2s(args: [String]) async throws {
+        guard let file = option("--file", in: args) else {
+            throw TranslationError.emptyText
+        }
+        let target = option("--target", in: args) ?? "uk"
+        let store = KeychainAPIKeyStore()
+        guard let apiKey = store.key() else {
+            throw S2SError.noAPIKey
+        }
+        if args.contains("--validate") {
+            try await GeminiLiveTranslate.validate(apiKey: apiKey, target: target)
+            print("API key OK (setup handshake completed)")
+            return
+        }
+        let samples = try WAVFile.read(from: URL(fileURLWithPath: file))
+        let engine = GeminiLiveTranslate(keyStore: store)
+        let start = Date()
+        let translated = try await engine.translate(samples: samples, target: target)
+        let out = option("--out", in: args) ?? "translated.wav"
+        try WAVFile.write(samples: translated, to: URL(fileURLWithPath: out))
+        print(String(format: "(%.2f s) %@ -> %@, %.2f s of speech written to %@",
+                     Date().timeIntervalSince(start), file, target,
+                     Double(translated.count) / Double(WAVFile.sampleRate), out))
     }
 
     static func vad(args: [String]) async throws {
@@ -375,13 +406,16 @@ struct S2STCLI {
         let file = option("--file", in: args) ?? "capture.wav"
         let model = option("--model", in: args) ?? WhisperKitSTT.defaultModel
         let language = option("--language", in: args) ?? "auto"
+        let engine = option("--engine", in: args) ?? "whisperkit"
         let samples = try WAVFile.read(from: URL(fileURLWithPath: file))
-        print("File: \(file), \(String(format: "%.2f", Double(samples.count) / 16000)) s; model \(model), language \(language)")
+        print("File: \(file), \(String(format: "%.2f", Double(samples.count) / 16000)) s; engine \(engine), model \(model), language \(language)")
 
-        let stt = WhisperKitSTT(model: model)
+        let stt: any STT = engine.lowercased() == TinyASRSTT.engineName
+            ? TinyASRSTT()
+            : WhisperKitSTT(model: model)
         let loadStart = Date()
         try await stt.load()
-        print(String(format: "Model load/download: %.2f s (%@)", Date().timeIntervalSince(loadStart), stt.resolvedModelName))
+        print(String(format: "Model load/download: %.2f s", Date().timeIntervalSince(loadStart)))
 
         let start = Date()
         let transcript = try await stt.transcribe(samples: samples, language: language)

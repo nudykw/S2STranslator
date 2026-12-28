@@ -72,7 +72,23 @@ plays to an explicit device without changing system settings.
    `ru_RU-irina-medium` (63 MB + json) downloaded with progress, preview
    synthesized 47 357 samples, spoken by the pipeline, then removed and
    `target.voice` restored. 35 tests pass (5 new).
-4. Phase 3 (rest) — on demand: model download progress, enhanced
+4. **P03_07_direct_s2s** — ✅ done + live-verified 2026-12-28.
+   Stage 0 ✅ G0 PASS; Stage 1 ❌ G1 FAIL (SeamlessM4T v2: MPS loops,
+   CPU RTF 3.4×) → local track closed; Stage 3 ✅ Gemini Live
+   Translate: `engine.mode: direct`, Keychain key + guided setup in
+   Settings (Validate → «Ключ робочий»), `s2st s2s` probe, live
+   check ru→uk 10 s phrase → 8.25 s speech, en→uk 7 s → 5.75 s,
+   pipeline 2.5–3.0 s/phrase. 45 native + 53 MVP tests green.
+   Cascade stays the default.
+5. **P03_08_tinyasr_stt** — ✅ done 2026-12-28. G0 PASS (builds in
+   14 s), G1 PASS: WER ru 0.00% / uk 5.45% / en 1.85% (WhisperKit
+   small 3.70/7.27/0.00, turbo 1.85/5.45/1.85), 0.080 s per phrase
+   vs 0.36 s small / 1.73 s turbo, load 0.12 s vs 52–241 s, LID 23/23
+   via tinylid. Integrated: `CTinyASR` + `TinyASRSTT`, `engine.stt:
+   tinyasr` (default whisperkit), in-app model download, CLI
+   `s2st stt --engine tinyasr`, Settings UI. GPL-3.0-or-later noted
+   in THIRD_PARTY_LICENSES. 51 native + 53 MVP tests green.
+6. Phase 3 (rest) — on demand: model download progress, enhanced
    voices, source-app selection, etc.
 
 ## Phase state

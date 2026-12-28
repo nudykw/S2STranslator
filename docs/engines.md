@@ -13,6 +13,7 @@ Any engine without ru/uk is not suitable as the primary one. Verified
 | Parakeet (FluidAudio v0.9.1) | English only | — | ❌ ru/uk sources not covered; therefore FluidAudio rejected (D12) |
 | Moonshine | English only | — | ❌ |
 | SenseVoice (sherpa-onnx) | zh/en/yue/ja/ko/ru | yes | ⚠️ no uk |
+| **TinyASR** (Telegram, Rust/C) | 75, incl. ru/uk/en (`en-ru-uk` pack 33 MB) | via `tinylid` (separate, 4 MB) | ✅ P03_08 additional engine (`engine.stt: tinyasr`, default whisperkit): our corpus WER ru 0 % / uk 5.45 % / en 1.85 %, 0.080 s/phrase, GPL-3.0-or-later |
 
 ## Translation
 
@@ -36,6 +37,26 @@ Any engine without ru/uk is not suitable as the primary one. Verified
 Piper voices were verified against `huggingface.co/rhasspy/piper-voices`
 (folders `ru/ru_RU/*` and `uk/uk_UA/*`); exact quality suffixes
 (`medium`/`high`) are checked at download time in M6.
+
+## Direct speech-to-speech (P03_07, additional capability)
+
+Cascade stays the default. Direct S2ST (audio → audio, no intermediate
+text) was audited and spiked in 2026-12-28 (see
+[`plans/P03_07_direct_s2s.md`](../plans/P03_07_direct_s2s.md)):
+
+| Candidate | `→ uk` | Apple Silicon | Verdict |
+|---|---|---|---|
+| SeamlessM4T v2 large | ✅ verified | ❌ MPS: degenerate loops (float32/float16); CPU correct but RTF 3.4× | **closed at G1** |
+| SeamlessStreaming | ✅ verified | same fairseq2 0.2.1 stack — not attempted | closed |
+| Qwen2.5-Omni-7B | ❓ undocumented | no MLX/CoreML port | reserve only |
+| Qwen3-Omni-30B | ❌ no `uk`, 70.5 GB | CUDA only | excluded |
+| **Gemini Live Translate** (`gemini-4-live-translate`) | ✅ verified | WebSocket, server-side | **shipped** — `engine.mode: direct`, API key in Keychain, free tier, default off |
+
+The shipped mode (`native/Sources/S2STCore/S2S/`) opens one
+`BidiGenerateContent` WebSocket session per phrase: 16 kHz PCM in,
+24 kHz PCM out (resampled to 16 kHz), `echoTargetLanguage: false`.
+No local weights, no Python — but audio leaves the Mac, which is why
+it is opt-in and the Settings section warns about it.
 
 ## Target latencies (MVP, Apple Silicon)
 

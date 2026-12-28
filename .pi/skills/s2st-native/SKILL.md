@@ -1,6 +1,6 @@
 ---
 name: s2st-native
-description: Plan and build the native S2STranslator app (Swift preferred, Rust alternative) after the Python MVP: FluidAudio/WhisperKit STT, Apple Translation framework, Piper via ONNX Runtime or AVSpeechSynthesizer, ScreenCaptureKit/Core Audio Taps capture, menu-bar UI with mixer. Use when starting Phase 2 in ~/Projects/MacOS/S2STranslator, migrating config/interfaces from mvp/, or deciding Swift vs Rust. Always read AGENTS.md, plans/status_current.md and plans/P02_phase_native.md first.
+description: "Plan and build the native S2STranslator app (Swift preferred, Rust alternative) after the Python MVP: FluidAudio/WhisperKit STT, Apple Translation framework, Piper via ONNX Runtime or AVSpeechSynthesizer, ScreenCaptureKit/Core Audio Taps capture, menu-bar UI with mixer. Use when starting Phase 2 in ~/Projects/MacOS/S2STranslator, migrating config/interfaces from mvp/, or deciding Swift vs Rust. Always read AGENTS.md, plans/status_current.md and plans/P02_phase_native.md first."
 ---
 
 # S2STranslator — native stage
@@ -272,6 +272,100 @@ UI before the pipeline has proven it works.
   as a hang. Test voice used: `ru_RU-irina-medium`.
 - System (AVSpeech) voices still cannot be downloaded by a third-party app;
   Settings points to Spoken Content → Manage Voices.
+
+### TinyASR STT engine (P03_08, 2026-12-28)
+
+- **Integration:** `native/Sources/CTinyASR/` (C target: `ctinyasr.h`
+  includes vendored `tinyasr.h` + `tinylid.h`, plus an anchor
+  `ctinyasr.c` — SwiftPM will not produce an object for a header-only
+  target: "Build input file cannot be found: CTinyASR.o"). `Package.swift`
+  links `Vendor/tinyasr/lib/libtinyasr.a` via `-L… -ltinyasr`;
+  `native/scripts/fetch_tinyasr.sh` builds the lib (cargo, 14 s) and
+  downloads the packs into `~/Library/Application Support/
+  S2STranslator/Models/TinyASR/` (en-ru-uk.tzf 38 MB, tinylid.bin 4.4 MB,
+  silero_vad.onnx 2.2 MB). Vendor is gitignored.
+- **Header search path trap:** `.headerSearchPath("../../Vendor/...")`
+  and even `.unsafeFlags(["-I…"])` in `cSettings` did not reach the
+  module-map build (clang dependency scanning: `'tinyasr.h' file not
+  found`) → the two upstream headers live in
+  `Sources/CTinyASR/include/` (GPL-3.0 header, see
+  `THIRD_PARTY_LICENSES.md`).
+- **API shape:** `tinyasr_load_file(asr, vad, err, len)` → `OpaquePointer`;
+  `tinyasr_file_new(m, lang, 4, …)` (file = full-context pass, one
+  language per call — never guesses); `tinyasr_file_push` + drain
+  `tinyasr_file_next` (JSON array of `{text,start,end}`) + `finish` +
+  drain; `tinyasr_set_threads(m, sysctlbyname("hw.perflevel0.physicalcpu"))`;
+  `tinylid_load(bytes,len)` + `tinylid_set_vad(bytes,len)` + `tinylid_speech`
+  + `tinylid_detect(…, "en,ru,uk", code, 32, &p)`. `language == "auto"`
+  → tinylid, else pass the code.
+- **Config:** `engine.stt: whisperkit | tinyasr` (default whisperkit;
+  `mlx-whisper` accepted as MVP alias → WhisperKit). `tinyasr` rejects
+  `source.language` outside auto/en/ru/uk in `Config.validate`. `STT`
+  protocol now has `load()`; `Pipeline` holds `any STT`.
+- **Settings:** «Распознавание речи» → engine Picker, status + «Скачать
+  (39 МБ)» (`TinyASRModelDownloader`: HF → `/usr/bin/gunzip -dc` → atomic
+  move). Localizable keys added for en/uk/ru.
+- **Stage 1 numbers** (23-phrase corpus, 8 threads, beam 4): WER ru 0 % /
+  uk 5.45 % / en 1.85 % (WhisperKit small 3.70/7.27/0.00, turbo
+  1.85/5.45/1.85); 0.080 s per phrase vs 0.36 s small / 1.73 s turbo;
+  load 0.12 s vs 52–241 s; RSS ~90–104 MB; tinylid 23/23 correct.
+  Live pipeline cascade with tinyasr: 0.22–0.39 s per phrase
+  (STT+MT+TTS). GPL-3.0-or-later for lib + models.
+
+### Direct speech-to-speech (P03_07 Stage 3, 2026-12-28)
+
+- **Local track closed at G1**: SeamlessM4T v2 (fairseq2 0.2.1 /
+  torch 2.2.2 — the only installable combo; Python 3.14 has no
+  fairseq2 wheels, `seamless_communication` pins both, pin
+  `torchaudio==2.2.2`) generates degenerate loops on MPS
+  (float32/float16, ±NGramRepeatBlockProcessor) and is RTF 3.4× on
+  CPU (34.4 s / 10 s phrase). fairseq2 0.8.1 + torch 2.9.1 breaks
+  `seamless_communication` imports (`FileAssetMetadataProvider`
+  removed). fairseq2's `m4t_predict` is CUDA-or-CPU only; checkpoints
+  land in `~/.cache/fairseq2/assets/<sha1(uri)[:24]>/<basename>` —
+  pre-seed with aria2 (single-threaded HF download ~1.5 h).
+- **Shipped: Gemini Live Translate** (`gemini-4-live-translate`,
+  `engine.mode: direct`, `engine.s2s_backend: api` only). One
+  `URLSessionWebSocketTask` per phrase:
+  `wss://generativelanguage.googleapis.com/ws/.../BidiGenerateContent?alt=json&encoding=proto&key=…`
+  → `setup` (responseModalities AUDIO, `translationConfig`:
+  targetLanguageCode, echoTargetLanguage false) → wait
+  `setupComplete` → `realtimeInput` base64 Int16 chunks
+  (`audio/pcm;rate=16000`, 3200 B) → `audioStreamEnd` → collect
+  `serverContent.modelTurn.parts[].inlineData` (24 kHz Int16) →
+  `MonoResampler` to 16 kHz. Send JSON as `.string` frames, not
+  `.data`.
+- **The model never sends `turnComplete`** (confirmed with the
+  official `google-genai` SDK too): it streams speech at realtime
+  pace, then streams silence forever at 0.25 s/chunk (12000 B).
+  Phrase end = 4 silent chunks (rms ≤ 50 on Int16 scale) in a row
+  after speech was seen; trim trailing silence. If no speech starts
+  within 5 s after `audioStreamEnd` (input already target language →
+  echo off; or silence) return `[]` instead of waiting for timeout.
+- **WebSocket URL must carry only `?key=`**: `alt=json&encoding=proto`
+  makes the server close with 1007 `Unknown name "encoding"` (looks
+  like a confusing "Socket is not connected" on receive). Send only
+  after `URLSessionWebSocketDelegate.didOpenWithProtocol` (`SocketOpener`
+  continuation) — `send` before `didOpen` fails with "Socket is not
+  connected". Verify with curl-free probe: `s2st s2s … --validate`
+  waits for `setupComplete`.
+- **`Data` slices are not 2-byte aligned**: `bindMemory`/`.load(as:)`
+  traps (`load from misaligned raw pointer`). Use `loadUnaligned`
+  in RMS helpers and in `WAVFile.read` (crashed on some WAVs).
+- Live numbers (2026-12-28): ru 10 s → 8.25 s uk speech, en 7 s →
+  5.75 s; pipeline direct mode 2.5–3.0 s/phrase (5 phrases, no errors).
+  Settings UI: «Отримати API-ключ…» → paste field (roundedBorder
+  TextField + «Вставити з буфера») → «Зберегти» → «Перевірити ключ»
+  («Ключ робочий»).
+- **Key only in Keychain** (`KeychainAPIKeyStore`, service
+  `local.s2st.translator`, account `gemini-api-key`); never in
+  config/logs. Settings → Translation mode: Get API key button
+  (aistudio.google.com/apikey), SecureField + Save, Validate
+  (setup handshake via `GeminiLiveTranslate.validate`), Delete.
+  CLI: `s2st s2s --file … --target uk [--out …] [--validate]`.
+  Pipeline direct branch skips STT load + Piper init, emits only
+  `.spoke` (no transcript). Free tier confirmed (pricing/billing
+  docs); `ru`/`uk` in live-translate supported languages.
 
 ### Voice catalog filter + preview (2026-12-28, follow-up)
 

@@ -7,6 +7,7 @@ import PackageDescription
 // with scripts/fetch_onnxruntime.sh.
 let packageDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
 let ortLibDir = "\(packageDir)/Vendor/onnxruntime/lib"
+let tinyasrLibDir = "\(packageDir)/Vendor/tinyasr/lib"
 
 let package = Package(
     name: "S2STNative",
@@ -43,9 +44,24 @@ let package = Package(
             ]
         ),
         .target(
+            name: "CTinyASR",
+            path: "Sources/CTinyASR",
+            publicHeadersPath: "include",
+            cSettings: [
+                .unsafeFlags(["-I\(packageDir)/Vendor/tinyasr/include"]),
+            ],
+            linkerSettings: [
+                .unsafeFlags([
+                    "-L\(tinyasrLibDir)",
+                    "-ltinyasr",
+                ]),
+            ]
+        ),
+        .target(
             name: "S2STCore",
             dependencies: [
                 "CPiper",
+                "CTinyASR",
                 .product(name: "WhisperKit", package: "WhisperKit"),
                 .product(name: "Yams", package: "Yams"),
                 .product(name: "FluidAudio", package: "FluidAudio"),

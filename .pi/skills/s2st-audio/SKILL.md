@@ -1,6 +1,6 @@
 ---
 name: s2st-audio
-description: macOS audio capture and routing for S2STranslator: BlackHole virtual device vs ScreenCaptureKit capturesAudio vs Core Audio Taps, system-output switching, permissions, and the 3-slider mixer (master/source/translation) with voice selection. Use when implementing or debugging capture, device selection, volumes, or "original still audible" problems in ~/Projects/MacOS/S2STranslator.
+description: "macOS audio capture and routing for S2STranslator: BlackHole virtual device vs ScreenCaptureKit capturesAudio vs Core Audio Taps, system-output switching, permissions, and the 3-slider mixer (master/source/translation) with voice selection. Use when implementing or debugging capture, device selection, volumes, or \"original still audible\" problems in ~/Projects/MacOS/S2STranslator."
 ---
 
 # S2STranslator — audio on macOS

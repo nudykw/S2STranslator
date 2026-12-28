@@ -120,6 +120,8 @@ public struct Config: Codable, Equatable, Sendable {
         public var ttsLengthScale: Double
         public var chunkSeconds: Double
         public var latencyProfile: String
+        public var mode: String
+        public var s2sBackend: String
 
         public init(
             stt: String = "whisperkit",
@@ -129,7 +131,9 @@ public struct Config: Codable, Equatable, Sendable {
             ttsAutoSpeed: Bool = true,
             ttsLengthScale: Double = 1.0,
             chunkSeconds: Double = 2.0,
-            latencyProfile: String = "balanced"
+            latencyProfile: String = "balanced",
+            mode: String = "cascade",
+            s2sBackend: String = "api"
         ) {
             self.stt = stt
             self.sttModel = sttModel
@@ -139,6 +143,8 @@ public struct Config: Codable, Equatable, Sendable {
             self.ttsLengthScale = ttsLengthScale
             self.chunkSeconds = chunkSeconds
             self.latencyProfile = latencyProfile
+            self.mode = mode
+            self.s2sBackend = s2sBackend
         }
 
         enum CodingKeys: String, CodingKey {
@@ -149,6 +155,8 @@ public struct Config: Codable, Equatable, Sendable {
             case ttsLengthScale = "tts_length_scale"
             case chunkSeconds = "chunk_seconds"
             case latencyProfile = "latency_profile"
+            case mode
+            case s2sBackend = "s2s_backend"
         }
 
         public init(from decoder: Decoder) throws {
@@ -161,6 +169,8 @@ public struct Config: Codable, Equatable, Sendable {
             ttsLengthScale = try c.decodeIfPresent(Double.self, forKey: .ttsLengthScale) ?? 1.0
             chunkSeconds = try c.decodeIfPresent(Double.self, forKey: .chunkSeconds) ?? 2.0
             latencyProfile = try c.decodeIfPresent(String.self, forKey: .latencyProfile) ?? "balanced"
+            mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "cascade"
+            s2sBackend = try c.decodeIfPresent(String.self, forKey: .s2sBackend) ?? "api"
         }
     }
 
@@ -203,6 +213,33 @@ extension Config {
         return try parse(yaml: text)
     }
 
+    /// Like `load`, but repairs a voice/language mismatch (e.g. a voice
+    /// picked before the translation language was changed) instead of
+    /// rejecting the whole config file — the app must never silently
+    /// reset all settings because of one stale voice id.
+    public static func loadRepairing(from url: URL) -> Config? {
+        guard let text = try? String(contentsOf: url, encoding: .utf8),
+              var config = try? YAMLDecoder().decode(Config.self, from: text) else {
+            return nil
+        }
+        config.repairVoiceForLanguage()
+        guard (try? config.validate()) != nil else { return nil }
+        return config
+    }
+
+    /// Replace a Piper voice whose id does not match `target.language`
+    /// with the default voice for that language. AVSpeech ids and an
+    /// empty voice are left alone (validation accepts them).
+    public mutating func repairVoiceForLanguage() {
+        let language = target.language.lowercased()
+        guard language == "ru" || language == "uk" else { return }
+        let prefix = language == "ru" ? "ru_RU-" : "uk_UA-"
+        let voice = target.voice
+        if !voice.isEmpty && !voice.hasPrefix("com.apple.") && !voice.hasPrefix(prefix) {
+            target.voice = language == "ru" ? "ru_RU-denis-medium" : "uk_UA-lada-medium"
+        }
+    }
+
     public static func parse(yaml: String) throws -> Config {
         let config: Config
         do {
@@ -236,6 +273,19 @@ extension Config {
                 throw ConfigError.invalid("audio.mixer.\(name): expected a number in [0, 1], got \(value)")
             }
         }
+        // "mlx-whisper" is the MVP's engine name (mvp/config.example.yaml
+        // parses 1:1 here) — in the native stage it maps to WhisperKit.
+        let sttEngines = ["whisperkit", "tinyasr", "mlx-whisper"]
+        guard sttEngines.contains(engine.stt.lowercased()) else {
+            throw ConfigError.invalid("engine.stt: expected whisperkit or tinyasr, got \(engine.stt)")
+        }
+        if engine.stt.lowercased() == "tinyasr" {
+            let srcLang = source.language.lowercased()
+            let packLanguages = ["auto", "", "en", "ru", "uk"]
+            guard packLanguages.contains(srcLang) else {
+                throw ConfigError.invalid("engine.stt: tinyasr (en-ru-uk pack) does not know source.language \(source.language)")
+            }
+        }
         let ttsEngines = ["avspeech", "piper"]
         guard ttsEngines.contains(engine.tts.lowercased()) else {
             throw ConfigError.invalid("engine.tts: expected avspeech or piper, got \(engine.tts)")
@@ -245,6 +295,15 @@ extension Config {
         }
         guard engine.ttsLengthScale.isFinite, engine.ttsLengthScale >= 0.5, engine.ttsLengthScale <= 2.0 else {
             throw ConfigError.invalid("engine.tts_length_scale: expected a number in [0.5, 2.0], got \(engine.ttsLengthScale)")
+        }
+        let mode = engine.mode.lowercased()
+        guard mode == "cascade" || mode == "direct" else {
+            throw ConfigError.invalid("engine.mode: expected cascade or direct, got \(engine.mode)")
+        }
+        if mode == "direct" {
+            guard engine.s2sBackend.lowercased() == "api" else {
+                throw ConfigError.invalid("engine.s2s_backend: direct mode requires 'api' (local S2S failed Stage 1 gate G1), got \(engine.s2sBackend)")
+            }
         }
     }
 

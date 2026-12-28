@@ -44,15 +44,101 @@ struct SettingsView: View {
                     )
                 )
             }
-            Section(String(localized: "Модель распознавания")) {
-                Picker(String(localized: "Модель"), selection: $state.config.engine.sttModel) {
-                    ForEach(state.sttModels, id: \.self) { model in
-                        Text(model).tag(model)
-                    }
+            Section(String(localized: "Режим перевода")) {
+                Picker(String(localized: "Режим"), selection: $state.config.engine.mode) {
+                    Text(String(localized: "Каскад (локально)")).tag("cascade")
+                    Text(String(localized: "Прямой голос в голос (облако)")).tag("direct")
                 }
-                Text(LocalizedStringKey("Модель скачается при первом запуске. Для English → ru достаточно small."))
+                Text(LocalizedStringKey("Каскад: распознавание → перевод → озвучка локально. Прямой режим: Gemini Live Translate переводит речь в речь напрямую; аудио уходит в облако Google."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+            if state.config.engine.mode == "direct" {
+                Section(String(localized: "Gemini Live Translate")) {
+                    Text(LocalizedStringKey("Прямой перевод голоса в голос через Gemini Live Translate. Аудио отправляется в облако Google. Бесплатный тариф доступен в Google AI Studio — карта не нужна."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button(String(localized: "Получить API-ключ…")) {
+                        state.openGeminiApiKeyPage()
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(String(localized: "API-ключ"))
+                        TextField(String(localized: "Вставьте API-ключ сюда"), text: $state.geminiKeyField)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(minWidth: 260)
+                        HStack {
+                            Button(String(localized: "Вставить из буфера")) {
+                                state.pasteGeminiKeyFromClipboard()
+                            }
+                            Button(String(localized: "Сохранить")) {
+                                state.saveGeminiKey()
+                            }
+                            .disabled(state.geminiKeyField.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                    }
+                    HStack {
+                        Text(state.hasGeminiKey
+                             ? String(localized: "Ключ сохранён в Keychain")
+                             : String(localized: "Ключ не сохранён"))
+                        Spacer()
+                        if state.validatingGeminiKey {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Button(String(localized: "Проверить ключ")) {
+                                Task { await state.validateGeminiKey() }
+                            }
+                            .disabled(!state.hasGeminiKey)
+                        }
+                        if let validated = state.geminiKeyValidated {
+                            Text(validated
+                                 ? String(localized: "Ключ рабочий")
+                                 : String(localized: "Ключ не прошёл проверку"))
+                                .foregroundStyle(validated ? .green : .red)
+                        }
+                    }
+                    if state.hasGeminiKey {
+                        Button(String(localized: "Удалить ключ"), role: .destructive) {
+                            state.deleteGeminiKey()
+                        }
+                    }
+                }
+            }
+            Section(String(localized: "Распознавание речи")) {
+                Picker(String(localized: "Движок"), selection: $state.config.engine.stt) {
+                    Text("WhisperKit (CoreML)").tag("whisperkit")
+                    Text("TinyASR (33 МБ)").tag("tinyasr")
+                }
+                if state.config.engine.stt.lowercased() == TinyASRSTT.engineName {
+                    HStack {
+                        Text(state.tinyasrModelsPresent
+                             ? String(localized: "Модели TinyASR загружены")
+                             : String(localized: "Модели TinyASR не загружены"))
+                        Spacer()
+                        if let progress = state.tinyasrDownloadProgress {
+                            ProgressView(value: progress)
+                                .frame(width: 120)
+                            Text("\(Int(progress * 100))%")
+                                .monospacedDigit()
+                        } else {
+                            Button(String(localized: "Скачать (39 МБ)")) {
+                                Task { await state.downloadTinyASRModels() }
+                            }
+                            .disabled(state.tinyasrModelsPresent)
+                        }
+                    }
+                    Text(LocalizedStringKey("TinyASR — 33 МБ на пакет en-ru-uk, ~40× realtime. Язык (en/ru/uk) определяется автоматически (tinylid). Лицензия GPL-3.0."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Picker(String(localized: "Модель"), selection: $state.config.engine.sttModel) {
+                        ForEach(state.sttModels, id: \.self) { model in
+                            Text(model).tag(model)
+                        }
+                    }
+                    Text(LocalizedStringKey("Модель скачается при первом запуске. Для English → ru достаточно small."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             Section(String(localized: "Движок озвучки")) {
                 Picker(String(localized: "Движок"), selection: $state.config.engine.tts) {
@@ -104,6 +190,7 @@ struct SettingsView: View {
                     }
                 }
                 .onChange(of: state.config.target.language) { _, _ in
+                    state.fixTargetVoice()
                     Task { await state.refreshPackStatus() }
                 }
                 Text(LocalizedStringKey("«Авто» для источника — определит язык сам (после двух фраз ≥1.5 с). «Авто» для перевода — язык системы, если его пакет уже скачан; иначе ru, иначе uk."))

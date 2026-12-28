@@ -29,3 +29,5 @@ engine:
   tts_length_scale: 1.0  # manual speed when tts_auto_speed: false
   chunk_seconds: 2.0   # VAD phrase window
   latency_profile: balanced   # balanced | low-latency | quality
+  mode: cascade        # cascade | direct (direct = speech-to-speech, P03_07 spike)
+  s2s_backend: seamless-m4t  # seamless-m4t (direct mode only)
