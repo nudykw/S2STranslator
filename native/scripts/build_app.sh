@@ -40,13 +40,18 @@ rm -rf "$DEST"
 cp -R "$APP" "$DEST"
 
 # Bundle runtime dependencies so the .app works without Homebrew ONNX
-# Runtime / espeak-ng on the target machine. The debug dylib already has
+# Runtime / espeak-ng on the target machine. The host binary already has
 # @executable_path/../Frameworks in its rpath; only the absolute
 # install names of espeak-ng / pcaudiolib need rewriting to @rpath.
+# Debug builds carry the code in S2STranslator.debug.dylib; Release
+# links it into the main executable (no .debug.dylib there).
 bundle_dependencies() {
   local dest="$1"
   local frameworks="$dest/Contents/Frameworks"
-  local debug_dylib="$dest/Contents/MacOS/S2STranslator.debug.dylib"
+  local host_bin="$dest/Contents/MacOS/S2STranslator"
+  if [ -f "$dest/Contents/MacOS/S2STranslator.debug.dylib" ]; then
+    host_bin="$dest/Contents/MacOS/S2STranslator.debug.dylib"
+  fi
   local brew_prefix
   brew_prefix="$(brew --prefix espeak-ng)"
   mkdir -p "$frameworks" "$dest/Contents/Resources"
@@ -57,7 +62,7 @@ bundle_dependencies() {
   # espeak-ng + its pcaudiolib dependency: absolute install names → @rpath.
   cp "$brew_prefix/lib/libespeak-ng.1.dylib" "$frameworks/libespeak-ng.1.dylib"
   install_name_tool -id @rpath/libespeak-ng.1.dylib "$frameworks/libespeak-ng.1.dylib"
-  install_name_tool -change "$brew_prefix/lib/libespeak-ng.1.dylib" @rpath/libespeak-ng.1.dylib "$debug_dylib"
+  install_name_tool -change "$brew_prefix/lib/libespeak-ng.1.dylib" @rpath/libespeak-ng.1.dylib "$host_bin"
 
   local pcaudio_prefix
   pcaudio_prefix="$(brew --prefix pcaudiolib)"
