@@ -17,6 +17,7 @@ public enum PipelineError: Error, LocalizedError, Sendable {
     case appNotFound(String)
     case noPermission
     case alreadyRunning
+    case cancelled
 
     public var errorDescription: String? {
         switch self {
@@ -26,6 +27,8 @@ public enum PipelineError: Error, LocalizedError, Sendable {
             return "No permission to record system audio. Open System Settings → Privacy & Security → Screen Recording & System Audio."
         case .alreadyRunning:
             return "Pipeline is already running."
+        case .cancelled:
+            return "Pipeline start was cancelled."
         }
     }
 }
@@ -52,9 +55,14 @@ public final class Pipeline: @unchecked Sendable {
     private let stateLock = NSLock()
     private var tracker: LanguageTracker
     private var paused = false
+    /// Set by stop() during startup: start() aborts at its next
+    /// checkpoint instead of running to completion with stale config.
+    private var stopRequested = false
     private var starting = false
     private let mixerLock = NSLock()
     private var liveMixer: Config.Mixer
+    private let onAudioDebugLock = NSLock()
+    private var onAudioCount = 0
 
     /// Mixer sliders apply live (the streaming callback reads the gains
     /// on every chunk; the cascade reads them per phrase) — no restart.
@@ -93,10 +101,15 @@ public final class Pipeline: @unchecked Sendable {
     // MARK: - Lifecycle
 
     public func start() async throws {
-        let alreadyRunning = stateLock.withLock { running }
+        let alreadyRunning = stateLock.withLock { running || starting }
         if alreadyRunning {
             throw PipelineError.alreadyRunning
         }
+        stateLock.withLock {
+            starting = true
+            stopRequested = false
+        }
+        defer { stateLock.withLock { starting = false } }
 
         guard SystemPermissions.hasScreenRecording else {
             throw PipelineError.noPermission
@@ -112,17 +125,20 @@ public final class Pipeline: @unchecked Sendable {
             }
             vadInstance = vad
         }
+        try checkStopRequested()
 
         // 2. STT model (slow: several seconds on first load).
         // Direct mode skips it: no intermediate text at all.
         if !directMode {
             try await stt.load()
         }
+        try checkStopRequested()
 
         // 3. Output
         let out = try AudioOutput(deviceName: config.audio.outputDevice)
         try out.start()
         output = out
+        try checkStopRequested()
 
         // 4. Capture last: a tap started long before reading can sit idle
         //    for the whole model load, so start it right before the loop.
@@ -138,6 +154,7 @@ public final class Pipeline: @unchecked Sendable {
         let capturer = CoreAudioTapsCapture(target: target)
         try await capturer.start()
         capture = capturer
+        try checkStopRequested()
 
         // Direct mode: one continuous Gemini Live Translate session
         // (no VAD slicing — a per-2 s-phrase translation sounded like
@@ -154,6 +171,16 @@ public final class Pipeline: @unchecked Sendable {
                 if gain != 1 {
                     for index in scaled.indices { scaled[index] *= gain }
                 }
+                if let self, Self.debug {
+                    let shouldLog = self.onAudioDebugLock.withLock {
+                        self.onAudioCount += 1
+                        return self.onAudioCount % 20 == 0
+                    }
+                    if shouldLog {
+                        let rms = sqrt(scaled.reduce(0) { $0 + $1 * $1 } / Float(max(1, scaled.count)))
+                        Self.debugLog("direct onAudio: gain=\(gain) rms=\(rms) samples=\(scaled.count)")
+                    }
+                }
                 sink.enqueue(scaled)
             }
             stream.onError = { [weak self] message in
@@ -166,6 +193,11 @@ public final class Pipeline: @unchecked Sendable {
             self.s2sStream = stream
             directStream = stream
         }
+
+        // Final gate: stop() may have fired during the awaits above.
+        // From here on start() is synchronous, so running=true makes
+        // stop() take the normal cleanup path.
+        try checkStopRequested()
 
         let mailbox = phraseMailbox
         stateLock.withLock {
@@ -235,13 +267,32 @@ public final class Pipeline: @unchecked Sendable {
         }
     }
 
-    public func stop() {
-        let wasRunning = stateLock.withLock { () -> Bool in
-            let previous = running
-            running = false
-            return previous
+    /// Abort an in-flight start() if stop() was requested during an await.
+    /// Cleans up any partially initialised output/capture/stream first.
+    private func checkStopRequested() throws {
+        guard stateLock.withLock({ stopRequested }) else { return }
+        if let capture {
+            if #available(macOS 14.2, *) { capture.close() }
         }
-        guard wasRunning else { return }
+        capture = nil
+        s2sStream?.stop()
+        s2sStream = nil
+        output?.stop()
+        output = nil
+        throw PipelineError.cancelled
+    }
+
+    public func stop() {
+        // Always record the request and clean up, even mid-startup:
+        // start() may still be awaiting a model load with running ==
+        // false, and an early return here used to leave a zombie
+        // pipeline running with the old config after a mode switch.
+        let wasActive = stateLock.withLock { () -> Bool in
+            let active = running || starting
+            running = false
+            stopRequested = true
+            return active
+        }
 
         captureTask?.cancel()
         phraseMailbox.finish()
@@ -257,7 +308,7 @@ public final class Pipeline: @unchecked Sendable {
         s2sStream = nil
         output?.stop()
         output = nil
-        emit(.stopped)
+        if wasActive { emit(.stopped) }
     }
 
     public func setPaused(_ value: Bool) {

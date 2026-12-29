@@ -54,6 +54,31 @@ Known environment note: the system default output is the aggregate
 (-10875). The test player `s2st play --device "MacBook Pro Speakers"`
 plays to an explicit device without changing system settings.
 
+## Fixes
+
+- **2026-12-29 — direct mode "silence" was not a bug** (diagnosed live):
+  with `target: ru` and Russian input, Gemini Live Translate correctly
+  returns digital silence (`first bytes [00 00 …]`, `inRms=0.0`) because
+  `echoTargetLanguage: false` — input already in the target language is
+  not parroted. A/B proof: same file, `target: uk` → real speech
+  (channel ≈ −0.39). Debug RMS logging added to `GeminiLiveStream`
+  (`inRms`/`rms`) and `Pipeline.onAudio` (every 20 chunks); new
+  `MonoResamplerTests.pcmBuffer24k` and `KeychainTests` roundtrip.
+  Keychain prompts: the app's designated requirement is stable
+  (self-signed cert), so "Always Allow" sticks for it; the ad-hoc
+  `s2st` CLI got a fresh cdhash per build — `scripts/sign_cli.sh`
+  now signs it with the same identity so both share one requirement.
+- **2026-12-29 — mode switch needed a manual restart** (reported live):
+  `Pipeline.stop()` early-returned when `running == false`, i.e. while
+  `start()` was still awaiting VAD/STT model loads, so a mode change
+  mid-startup left a zombie pipeline running with the old config next
+  to the new one. Fixed: `stop()` always records `stopRequested` and
+  cleans up partial state; `start()` gates on it after every await and
+  throws `PipelineError.cancelled`; `AppState` stores the start Task
+  and cancels it in `stopPipeline()`, and ignores stale start results
+  via a `pipeline === pipe` identity check. `swift test` 55 passed,
+  app rebuilt (PID 64857).
+
 ## Backlog — agreed next steps
 
 1. **P02_07 live GUI acceptance** — ✅ passed (permission granted,

@@ -43,4 +43,27 @@ struct MonoResamplerTests {
         // Sine with amplitude 0.5 → RMS ≈ 0.354.
         #expect(rms > 0.2 && rms < 0.45)
     }
+
+    @Test("24 kHz PCM buffer → 16 kHz keeps amplitude (GeminiLiveStream path)")
+    func pcmBuffer24k() throws {
+        guard let format = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32, sampleRate: 24_000, channels: 1, interleaved: false
+        ), let resampler = MonoResampler(inputFormat: format) else {
+            Issue.record("init failed")
+            return
+        }
+        let frames = 24_000
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+              let channel = buffer.floatChannelData?[0] else {
+            Issue.record("buffer alloc failed")
+            return
+        }
+        buffer.frameLength = AVAudioFrameCount(frames)
+        for i in 0..<frames { channel[i] = sin(Float(i) * 2 * .pi * 440 / 24_000) * 0.5 }
+        let out = resampler.convert(buffer)
+        #expect(abs(out.count - 16_000) <= 64)
+        let rms = sqrt(out.reduce(0) { $0 + $1 * $1 } / Float(max(1, out.count)))
+        // Sine with amplitude 0.5 → RMS ≈ 0.354.
+        #expect(rms > 0.2 && rms < 0.45)
+    }
 }

@@ -31,6 +31,7 @@ public final class GeminiLiveStream: @unchecked Sendable {
     private var stopped = false
     private var lastReportedError: String?
     private var audioChunkCount = 0
+    private var debugChunkCounter = 0
     private var agc = InputAGC()
     private static let log = Logger(subsystem: "local.s2st.translator", category: "pipeline")
 
@@ -242,6 +243,15 @@ public final class GeminiLiveStream: @unchecked Sendable {
                 channel[index] = Float(Int16(littleEndian: value)) / 32768
             }
         }
+        let inRms = sqrt((0..<Int(frames)).reduce(0) { $0 + channel[$1] * channel[$1] } / Float(max(1, Int(frames))))
+        let shouldDump = lock.withLock {
+            debugChunkCounter += 1
+            return debugChunkCounter % 20 == 0
+        }
+        if shouldDump {
+            let head = pcm24.prefix(16).map { String(format: "%02x", $0) }.joined(separator: " ")
+            Self.log.info("direct stream: first bytes [\(head, privacy: .public)] first channel [\(channel[0], privacy: .public), \(channel[1], privacy: .public), \(channel[2], privacy: .public), \(channel[3], privacy: .public)]")
+        }
         let resampler = lock.withLock { self.resampler }
         guard let resampler else { return }
         let out = resampler.convert(buffer)
@@ -251,7 +261,8 @@ public final class GeminiLiveStream: @unchecked Sendable {
             return audioChunkCount
         }
         if count == 1 || count % 20 == 0 {
-            Self.log.info("direct stream: audio chunks=\(count) samples=\(out.count)")
+            let rms = sqrt(out.reduce(0) { $0 + $1 * $1 } / Float(max(1, out.count)))
+            Self.log.info("direct stream: audio chunks=\(count) samples=\(out.count) inRms=\(inRms) rms=\(rms)")
         }
         onAudio?(out)
     }

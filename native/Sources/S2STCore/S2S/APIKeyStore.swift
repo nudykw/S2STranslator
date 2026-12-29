@@ -57,6 +57,10 @@ public final class KeychainAPIKeyStore: APIKeyStore, @unchecked Sendable {
         let data = Data(trimmed.utf8)
         lock.lock()
         defer { lock.unlock() }
+        // Plain ACL (no kSecAttrAccessControl): that requires the
+        // keychain-access-groups entitlement, unavailable to a
+        // self-signed app. Access is instead shared by signing both
+        // binaries with the same identity (see scripts/sign_cli.sh).
         var query = self.query
         query[kSecValueData as String] = data
         let status = SecItemAdd(query as CFDictionary, nil)
