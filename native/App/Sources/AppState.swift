@@ -77,6 +77,10 @@ final class AppState: ObservableObject {
     let translationHost = TranslationHostModel()
 
     private var pipeline: Pipeline?
+    /// In-flight pipe.start() — cancelled by stopPipeline() so a
+    /// mode switch during model load cannot leave a zombie pipeline
+    /// running with the old config.
+    private var startTask: Task<Void, Never>?
     private var piperInstance: PiperTTS?
     private var previewOutput: AudioOutput?
     private let hotkey = HotkeyManager()
@@ -454,19 +458,31 @@ final class AppState: ObservableObject {
         }
         pipeline = pipe
         status = .starting
-        Task {
+        startTask = Task { [weak self] in
+            guard let self else { return }
             do {
                 try await pipe.start()
+                // stopPipeline() may have replaced this pipe already.
+                guard self.pipeline === pipe else { return }
                 status = .running
             } catch {
-                Self.log.error("startPipeline failed: \(error.localizedDescription, privacy: .public)")
+                guard self.pipeline === pipe else { return }
                 pipeline = nil
-                status = .failed(error.localizedDescription)
+                if case .cancelled = error as? PipelineError {
+                    // Expected when stopPipeline() interrupted the load
+                    // (e.g. a mode switch restarted the pipeline).
+                    status = .idle
+                } else {
+                    Self.log.error("startPipeline failed: \(error.localizedDescription, privacy: .public)")
+                    status = .failed(error.localizedDescription)
+                }
             }
         }
     }
 
     func stopPipeline() {
+        startTask?.cancel()
+        startTask = nil
         pipeline?.stop()
         pipeline = nil
         status = .idle
