@@ -29,6 +29,8 @@ final class AppState: ObservableObject {
     @Published var config: Config {
         didSet {
             persist()
+            // Mixer sliders take effect immediately, even while streaming.
+            pipeline?.updateMixer(config.audio.mixer)
             if pipeline != nil, Self.requiresPipelineRestart(old: oldValue, new: config) {
                 schedulePipelineRestart()
             }

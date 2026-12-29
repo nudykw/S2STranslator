@@ -126,6 +126,33 @@ struct S2STests {
         #expect(!store.hasKey)
     }
 
+    @Test("InputAGC: boosts quiet speech towards the target, leaves loud alone")
+    func inputAGC() {
+        func sine(amplitude: Float, count: Int = 1600) -> [Float] {
+            (0..<count).map { amplitude * sin(Float($0) * 0.2) }
+        }
+        func rms(_ v: [Float]) -> Float {
+            (v.reduce(Float(0)) { $0 + $1 * $1 } / Float(max(1, v.count))).squareRoot()
+        }
+        var agc = InputAGC()
+        // Loud chunk (rms ~0.35): gain must stay 1, samples untouched.
+        let loud = sine(amplitude: 0.5)
+        let loudOut = agc.process(loud)
+        #expect(agc.gain == 1)
+        #expect(loudOut == loud)
+        // Quiet speech (rms ~0.007): gain rises over chunks, output gets louder.
+        let quiet = sine(amplitude: 0.01)
+        let quietRms = rms(quiet)
+        var out = quiet
+        for _ in 0..<12 { out = agc.process(quiet) }
+        #expect(agc.gain > 1.5)
+        #expect(rms(out) > quietRms * 1.5)
+        #expect(rms(out) <= 0.2)  // bounded (clipped) above the target
+        // Silence: samples unchanged.
+        let silence = [Float](repeating: 0, count: 1600)
+        #expect(agc.process(silence) == silence)
+    }
+
     @Test("loadRepairing fixes a stale voice id and keeps the rest")
     func loadRepairing() throws {
         let url = FileManager.default.temporaryDirectory

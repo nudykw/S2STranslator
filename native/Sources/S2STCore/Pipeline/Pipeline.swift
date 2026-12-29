@@ -53,9 +53,22 @@ public final class Pipeline: @unchecked Sendable {
     private var tracker: LanguageTracker
     private var paused = false
     private var starting = false
+    private let mixerLock = NSLock()
+    private var liveMixer: Config.Mixer
+
+    /// Mixer sliders apply live (the streaming callback reads the gains
+    /// on every chunk; the cascade reads them per phrase) — no restart.
+    public func updateMixer(_ mixer: Config.Mixer) {
+        mixerLock.withLock { liveMixer = mixer }
+    }
+
+    private func currentMixer() -> Config.Mixer {
+        mixerLock.withLock { liveMixer }
+    }
 
     public init(config: Config) {
         self.config = config
+        self.liveMixer = config.audio.mixer
         if config.engine.stt.lowercased() == TinyASRSTT.engineName {
             self.stt = TinyASRSTT()
         } else {
@@ -133,9 +146,10 @@ public final class Pipeline: @unchecked Sendable {
         if directMode {
             let targetLanguage = Self.resolveDirectTarget(config.target.language)
             let stream = GeminiLiveStream(keyStore: KeychainAPIKeyStore(), target: targetLanguage)
-            let gain = Float(config.audio.mixer.master * config.audio.mixer.translation)
             let sink = out
-            stream.onAudio = { samples in
+            stream.onAudio = { [weak self] samples in
+                let mixer = self?.currentMixer() ?? Config.Mixer()
+                let gain = Float(mixer.master * mixer.translation)
                 var scaled = samples
                 if gain != 1 {
                     for index in scaled.indices { scaled[index] *= gain }
@@ -341,12 +355,13 @@ public final class Pipeline: @unchecked Sendable {
             }
             guard !speech.isEmpty else { return }
 
+            let mixer = currentMixer()
             let mixed = try Mixer.mix(
                 source: phrase,
                 translation: speech,
-                master: config.audio.mixer.master,
-                sourceGain: config.audio.mixer.source,
-                translationGain: config.audio.mixer.translation
+                master: mixer.master,
+                sourceGain: mixer.source,
+                translationGain: mixer.translation
             )
             output?.enqueue(mixed)
             emit(.spoke(

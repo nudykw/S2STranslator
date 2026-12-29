@@ -31,6 +31,7 @@ public final class GeminiLiveStream: @unchecked Sendable {
     private var stopped = false
     private var lastReportedError: String?
     private var audioChunkCount = 0
+    private var agc = InputAGC()
     private static let log = Logger(subsystem: "local.s2st.translator", category: "pipeline")
 
     public init(keyStore: APIKeyStore, target: String) {
@@ -111,13 +112,18 @@ public final class GeminiLiveStream: @unchecked Sendable {
     }
 
     private func nextChunk() -> [Float] {
-        lock.withLock {
+        let chunk: [Float] = lock.withLock {
             guard !pending.isEmpty else { return [] }
             let count = min(pending.count, 1600)  // 100 ms
             let chunk = Array(pending.prefix(count))
             pending.removeFirst(count)
             return chunk
         }
+        guard !chunk.isEmpty else { return chunk }
+        // Gemini's voice replication follows the input loudness — keep the
+        // model input at a steady level (a quiet source app made the
+        // translated voice quieter after a restart).
+        return agc.process(chunk)
     }
 
     // MARK: - Connection
