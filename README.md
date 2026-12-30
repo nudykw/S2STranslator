@@ -93,6 +93,10 @@ stated plainly (the same wording as the in-app **Voice setup wizard**):
 - **Runs in 9 UI languages** (en, uk, ru, de, fr, es, pt, zh-Hans, ja),
   optional launch at login, onboarding that walks through permissions
   with deep-links into System Settings.
+- **Update check.** Settings → About shows the app version and asks GitHub
+  Releases whether a newer release exists (silent check at launch + a
+  manual button). No Sparkle yet: builds are ad-hoc signed, so after an
+  update you re-grant the audio permission anyway.
 
 ## How it compares (December 2026)
 

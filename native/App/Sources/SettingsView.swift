@@ -444,6 +444,37 @@ struct SettingsView: View {
 
     private var aboutTab: some View {
         Form {
+            Section(String(localized: "Updates")) {
+                HStack {
+                    Text(String(localized: "Version") + " " + state.appVersion)
+                    Spacer()
+                    if state.checkingForUpdates {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button(String(localized: "Check for updates")) {
+                            Task { await state.checkForUpdates() }
+                        }
+                    }
+                }
+                if let update = state.availableUpdate {
+                    HStack {
+                        Text(String(localized: "Update available:") + " " + update.version)
+                            .foregroundStyle(.orange)
+                        Spacer()
+                        Button(String(localized: "Open release page")) {
+                            state.openReleasePage()
+                        }
+                    }
+                } else if state.updateCheckFailed && state.updateCheckFinished {
+                    Text(LocalizedStringKey("Could not check for updates"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if state.updateCheckFinished {
+                    Text(LocalizedStringKey("You have the latest version"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section(String(localized: "Разрешения")) {
                 HStack {
                     Text(String(localized: "Запись экрана и системного звука"))

@@ -91,6 +91,13 @@ final class AppState: ObservableObject {
     /// onboarding step so the user continues with the card they picked).
     var pendingWizardMode: VoiceSetupMode?
 
+    // Update check (P04_07, D29): lightweight GitHub Releases check, no
+    // Sparkle (ad-hoc signing means every update needs TCC re-grant anyway).
+    @Published var availableUpdate: ReleaseInfo?
+    @Published var checkingForUpdates = false
+    @Published var updateCheckFinished = false
+    @Published var updateCheckFailed = false
+
     /// Bumped whenever the wizard is opened, so the reused window view
     /// starts from the intro step with the current mode (SwiftUI keeps
     /// `@State` of a closed `Window` scene otherwise).
@@ -141,6 +148,44 @@ final class AppState: ObservableObject {
             Task { @MainActor [weak self] in self?.applicationDidBecomeActive() }
         }
         Task { await refreshLanguages() }
+        // Silent, best-effort check once per launch (P04_07).
+        Task { await checkForUpdates() }
+    }
+
+    /// The app's own `CFBundleShortVersionString` (e.g. "0.3.0").
+    var appVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.0.0"
+    }
+
+    /// Ask GitHub Releases for the latest published release and compare it
+    /// with the running app's version (P04_07). Failures are silent unless
+    /// the user asked explicitly (the UI shows `updateCheckFailed`).
+    func checkForUpdates() async {
+        guard !checkingForUpdates else { return }
+        checkingForUpdates = true
+        defer {
+            checkingForUpdates = false
+            updateCheckFinished = true
+        }
+        var request = URLRequest(url: UpdateChecker.latestReleaseURL)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 15
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard (200..<300).contains(status) else {
+                updateCheckFailed = true
+                return
+            }
+            availableUpdate = UpdateChecker.availableUpdate(from: data, currentVersion: appVersion)
+            updateCheckFailed = false
+        } catch {
+            updateCheckFailed = true
+        }
+    }
+
+    func openReleasePage() {
+        NSWorkspace.shared.open(availableUpdate?.pageURL ?? UpdateChecker.releasesPageURL)
     }
 
     /// Called when the app becomes active again (e.g. returned from System

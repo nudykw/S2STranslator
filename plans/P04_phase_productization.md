@@ -61,6 +61,7 @@ Phase 2 (native stage) accepted; Phase 3 (P03_05–P03_08) done.
 | [P04_04_fast_first_run](P04_04_fast_first_run.md) | Fast first run: TinyASR + system voice preset, sizes/progress, Whisper/Piper as upgrade | ✅ |
 | [P04_05_launch_kit](P04_05_launch_kit.md) | Demo video/GIF/audio samples, repo metadata, issue templates, launch playbook | ✅ |
 | [P04_06_platform_strategy](P04_06_platform_strategy.md) | Cross-platform decision: no Rust rewrite now; demand gate; iOS first | ✅ |
+| [P04_07_update_check](P04_07_update_check.md) | Lightweight update check (GitHub Releases, no Sparkle — D29) | ✅ |
 
 Execution order: alphabetical (`P04_01` → `P04_06`). P04_01 can be
 implemented before P04_02, but the two share the exact wording of the

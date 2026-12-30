@@ -98,6 +98,16 @@
 > (ru default / en original); the YouTube upload still has the old mixed
 > track.
 
+> **P04_07 done 2026-12-30 (✅, D29)** — lightweight update check:
+> `S2STCore/UpdateChecker.swift` (+4 tests, swift test 79 passed),
+> `AppState.checkForUpdates()` (silent at launch + manual button),
+> Settings → About "Updates" section ("Version 0.3.0", "Check for
+> updates", "Update available: X" + "Open release page", up-to-date /
+> failure captions) and a popover "Update available" row; 7 new keys × 9
+> locales; README/uk mention it. Live: installed app shows "Версія 0.3.0"
+> and "У вас остання версія" after the check (v0.3.0 is latest). Sparkle
+> deferred until Developer ID or real users (D29).
+
 ## Verification snapshot (2026-12-28)
 
 ### Python MVP (Phase 1)

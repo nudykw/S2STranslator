@@ -146,6 +146,18 @@ struct MenuBarView: View {
                 }
             }
 
+            if let update = state.availableUpdate {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .foregroundStyle(.orange)
+                    Button(String(localized: "Update available:") + " " + update.version) {
+                        state.openReleasePage()
+                    }
+                    .controlSize(.small)
+                    Spacer()
+                }
+            }
+
             if !state.permissionGranted {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
