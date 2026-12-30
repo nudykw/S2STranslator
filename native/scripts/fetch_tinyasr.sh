@@ -4,7 +4,8 @@
 #
 # TinyASR is GPL-3.0-or-later (code and models) — see
 # THIRD_PARTY_LICENSES.md. Requires: git, cargo (Rust 2024 edition),
-# curl, gzip.
+# curl, gzip. Set SKIP_MODELS=1 (CI builds) to install only the library
+# and headers, without downloading the model packs into Application Support.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,10 +14,13 @@ MODELS_DEST="${HOME}/Library/Application Support/S2STranslator/Models/TinyASR"
 REPO="https://github.com/dkaraush/tinyasr.git"
 HF="https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models"
 
+SKIP_MODELS="${SKIP_MODELS:-0}"
+
 if [ -f "${DEST}/lib/libtinyasr.a" ] && [ -f "${DEST}/include/tinyasr.h" ] \
-    && [ -f "${MODELS_DEST}/en-ru-uk.tzf" ] && [ -f "${MODELS_DEST}/tinylid.bin" ] \
-    && [ -f "${MODELS_DEST}/silero_vad.onnx" ]; then
-    echo "TinyASR already present in ${DEST} and ${MODELS_DEST}"
+    && { [ "${SKIP_MODELS}" = "1" ] \
+         || { [ -f "${MODELS_DEST}/en-ru-uk.tzf" ] && [ -f "${MODELS_DEST}/tinylid.bin" ] \
+              && [ -f "${MODELS_DEST}/silero_vad.onnx" ]; }; }; then
+    echo "TinyASR already present in ${DEST}"
     exit 0
 fi
 
@@ -33,6 +37,11 @@ echo "Building libtinyasr.a (cargo build --release --features c-api) …"
 mkdir -p "${DEST}/lib" "${DEST}/include"
 cp "${TMP}/src/target/release/libtinyasr.a" "${DEST}/lib/"
 cp "${TMP}/src/include/tinyasr.h" "${TMP}/src/include/tinylid.h" "${DEST}/include/"
+
+if [ "${SKIP_MODELS}" = "1" ]; then
+    echo "Installed TinyASR library to ${DEST} (models skipped: SKIP_MODELS=1)"
+    exit 0
+fi
 
 mkdir -p "${MODELS_DEST}"
 for name in en-ru-uk.tzf tinylid.bin silero_vad.onnx; do

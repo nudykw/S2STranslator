@@ -1,0 +1,35 @@
+name: Platform request (Windows / Linux)
+description: Ask for a Windows or Linux version — counted for the demand gate
+labels: ["platform-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        S2STranslator is macOS-only for now. Requests like this are counted
+        against the demand gate in `plans/P04_06_platform_strategy.md`
+        (≥ 300–500 GitHub stars **and** ≥ 5 independent platform requests
+        before the question is reopened). One issue per person, please.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Which platform?
+      options:
+        - Windows
+        - Linux
+        - iOS / iPadOS
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would you use it for?
+      placeholder: "e.g. meetings on Windows, or translating video on Linux"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you use instead today (if anything)?
+    validations:
+      required: false

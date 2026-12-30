@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var state: AppState
+    @Environment(\.openWindow) private var openWindow
 
     private let uiLanguages = ["en", "uk", "ru", "de", "fr", "es", "pt", "zh-Hans", "ja"]
 
@@ -45,6 +46,17 @@ struct SettingsView: View {
                 )
             }
             Section(String(localized: "Режим перевода")) {
+                HStack {
+                    Text(String(localized: "Now:") + " " + VoiceModeChooser.title(VoiceSetupMode.current(for: state.config)))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button(String(localized: "Voice setup wizard…")) {
+                        state.pendingWizardMode = nil
+                        state.wizardSession += 1
+                        openWindow(id: "voice-wizard")
+                        NSApp.activate(ignoringOtherApps: true)
+                    }
+                }
                 Picker(String(localized: "Режим"), selection: $state.config.engine.mode) {
                     Text(String(localized: "Каскад (локально)")).tag("cascade")
                     Text(String(localized: "Прямой голос в голос (облако)")).tag("direct")

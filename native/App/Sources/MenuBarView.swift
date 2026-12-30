@@ -85,6 +85,16 @@ struct MenuBarView: View {
                 }
             }
 
+            Button {
+                state.pendingWizardMode = nil
+                state.wizardSession += 1
+                openWindow(id: "voice-wizard")
+                NSApp.activate(ignoringOtherApps: true)
+            } label: {
+                Label(String(localized: "Voice setup wizard…"), systemImage: "waveform")
+            }
+            .controlSize(.small)
+
             Divider()
 
             HStack {

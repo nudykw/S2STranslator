@@ -2,10 +2,15 @@ import AppKit
 import S2STCore
 import SwiftUI
 
-/// First-run onboarding: welcome → permissions → downloads → ready.
+/// First-run onboarding: welcome → permissions → voice mode →
+/// downloads → ready.
 struct OnboardingView: View {
     @ObservedObject var state: AppState
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
     @State private var step = 0
+    @State private var voiceMode: VoiceSetupMode = .systemVoice
+    @State private var cloudConsent = false
     @State private var modelStatus: String?
     @State private var downloading = false
     @State private var modelDownloaded = false
@@ -19,7 +24,8 @@ struct OnboardingView: View {
                 switch step {
                 case 0: welcomeStep
                 case 1: permissionStep
-                case 2: downloadStep
+                case 2: voiceStep
+                case 3: downloadStep
                 default: doneStep
                 }
             }
@@ -28,32 +34,47 @@ struct OnboardingView: View {
             Spacer()
 
             HStack {
-                if step > 0 && step < 3 {
+                if step > 0 && step < 4 {
                     Button(String(localized: "Назад")) { step -= 1 }
                 }
                 Spacer()
-                if step < 3 {
-                    Button(String(localized: "Пропустить")) { step = 3 }
-                    Button(String(localized: "Далее")) { step += 1 }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(step == 2 && downloading)
+                if step < 4 {
+                    Button(String(localized: "Пропустить")) { step = 4 }
+                    Button(String(localized: "Далее")) {
+                        // P04_04: leaving the preset chooser confirms it.
+                        if step == 2 {
+                            state.applyFirstRunPreset(FirstRunPreset(voiceMode: voiceMode))
+                        }
+                        step += 1
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled((step == 3 && downloading) || !canAdvanceVoiceStep)
                 } else {
                     Button(String(localized: "Готово")) {
-                        NSApp.keyWindow?.close()
+                        // `NSApp.keyWindow` is nil when the app is not
+                        // frontmost (found in the P04_04 live pass).
+                        dismissWindow(id: "onboarding")
                     }
                     .keyboardShortcut(.defaultAction)
                 }
             }
         }
         .padding(24)
-        .frame(width: 520, height: 360)
+        .frame(width: 560, height: 440)
+    }
+
+    private var canAdvanceVoiceStep: Bool {
+        guard step == 2 else { return true }
+        if voiceMode == .cloudDirect { return cloudConsent && state.hasGeminiKey }
+        return true
     }
 
     private var title: String {
         switch step {
         case 0: return String(localized: "Добро пожаловать")
         case 1: return String(localized: "Разрешения")
-        case 2: return String(localized: "Компоненты")
+        case 2: return String(localized: "How should the translation be voiced?")
+        case 3: return String(localized: "Компоненты")
         default: return String(localized: "Готово")
         }
     }
@@ -98,20 +119,110 @@ struct OnboardingView: View {
         }
     }
 
-    private var downloadStep: some View {
+    /// P04_01/D28: the shared three-cards chooser. Choosing a card here
+    /// writes nothing — the config is written only by the wizard's Apply.
+    private var voiceStep: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(String(localized: "Модель распознавания речи"))
+            VoiceModeChooser(mode: $voiceMode, cloudConsent: $cloudConsent)
+            HStack {
+                Button(String(localized: "Configure now")) {
+                    state.pendingWizardMode = voiceMode
+                    state.wizardSession += 1
+                    openWindow(id: "voice-wizard")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                if voiceMode == .cloudDirect && !state.hasGeminiKey {
+                    Text(LocalizedStringKey("Cloud mode needs a Gemini API key — the wizard walks you through it."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    /// P04_04: the components step depends on the chosen preset.
+    @ViewBuilder
+    private var downloadStep: some View {
+        switch FirstRunPreset(voiceMode: voiceMode) {
+        case .fastStart: fastStartStep
+        case .bestQuality: bestQualityStep
+        case .cloud: cloudPresetStep
+        }
+    }
+
+    /// Fast start (D21): TinyASR pack (~39 MB) + the Apple translation pack.
+    private var fastStartStep: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(String(localized: "Speech recognition"))
                 .font(.headline)
             HStack {
-                Text(state.config.engine.sttModel)
+                Text("TinyASR")
+                Spacer()
+                if let progress = state.tinyasrDownloadProgress {
+                    ProgressView(value: progress)
+                        .frame(width: 120)
+                    Text("\(Int(progress * 100))%")
+                        .monospacedDigit()
+                } else if state.tinyasrModelsPresent {
+                    Label(String(localized: "TinyASR models are downloaded"), systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                } else {
+                    Button(String(localized: "Download (39 MB)")) {
+                        Task { await state.downloadTinyASRModels() }
+                    }
+                }
+            }
+            Text(LocalizedStringKey("The translation pack for the chosen languages is downloaded in System Settings → Language & Region → Translation. If it is missing, the app will prompt you on the first run."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            ForEach(state.packPairs, id: \.target) { pair in
+                let key = "\(pair.source)>\(pair.target)"
+                HStack {
+                    Text("\(pair.source.uppercased()) → \(pair.target.uppercased())")
+                    Spacer()
+                    switch state.packStatuses[key] {
+                    case "installed":
+                        Label(String(localized: "Installed"), systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    case "supported":
+                        if state.downloadingPack == key {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Button(String(localized: "Download pack")) {
+                                Task { await state.downloadPack(source: pair.source, target: pair.target) }
+                            }
+                        }
+                    case "unsupported":
+                        Label(String(localized: "Not supported"), systemImage: "xmark.circle")
+                            .foregroundStyle(.red)
+                    default:
+                        ProgressView().controlSize(.small)
+                    }
+                }
+            }
+            Button(String(localized: "Translation settings…")) {
+                state.openTranslationSettings()
+            }
+            .controlSize(.small)
+        }
+        .task { await state.refreshPackStatus() }
+    }
+
+    /// Best quality: WhisperKit model + a Piper voice for the target language.
+    private var bestQualityStep: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(String(localized: "Speech recognition model"))
+                .font(.headline)
+            HStack {
+                Text("WhisperKit " + state.config.engine.sttModel)
                 Spacer()
                 if downloading {
                     ProgressView().controlSize(.small)
                 } else if modelDownloaded {
-                    Label(String(localized: "Готово"), systemImage: "checkmark.circle.fill")
+                    Label(String(localized: "Done"), systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
                 } else {
-                    Button(String(localized: "Скачать")) {
+                    Button(String(localized: "Download")) {
                         Task { await downloadModel() }
                     }
                 }
@@ -119,9 +230,54 @@ struct OnboardingView: View {
             if let modelStatus {
                 Text(modelStatus).font(.caption).foregroundStyle(.secondary)
             }
-            Text(LocalizedStringKey("Пакет перевода для выбранных языков скачивается в Системных настройках → Язык и регион → Перевод. Если пакет отсутствует, приложение подскажет при первом запуске."))
+
+            Text(String(localized: "Piper voice"))
+                .font(.headline)
+            ForEach(state.piperCatalogVoices(for: state.targetVoiceLanguage)) { voice in
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(voice.id)
+                        Text(voice.quality)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if state.isPiperVoiceInstalled(voice) {
+                        Label(String(localized: "Downloaded"), systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    } else if let progress = state.voiceDownloadProgress[voice.id] {
+                        ProgressView(value: progress)
+                            .frame(width: 80)
+                        Text("\(Int(progress * 100))%")
+                            .font(.caption.monospacedDigit())
+                            .frame(width: 36, alignment: .trailing)
+                    } else {
+                        Button(String(localized: "Download")) {
+                            state.downloadPiperVoice(voice.id)
+                        }
+                        .controlSize(.small)
+                    }
+                }
+            }
+            Text(LocalizedStringKey("Voices are downloaded from huggingface.co/rhasspy/piper-voices."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Cloud: the key lives in the wizard's cloud step (P04_01).
+    private var cloudPresetStep: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(LocalizedStringKey("Cloud mode needs a Gemini API key — the wizard walks you through it."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Button(String(localized: "Configure now")) {
+                state.pendingWizardMode = .cloudDirect
+                state.wizardSession += 1
+                openWindow(id: "voice-wizard")
+                NSApp.activate(ignoringOtherApps: true)
+            }
         }
     }
 

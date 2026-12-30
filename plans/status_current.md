@@ -4,6 +4,88 @@
 > stage) accepted; P03_05 (Piper TTS), P03_06 (in-app voice downloads),
 > P03_07 (direct speech-to-speech, Gemini Live Translate) and P03_08
 > (TinyASR STT) implemented and verified live.
+>
+> **Plan update 2026-12-30** — Phase 4 (product improvement) agreed with
+> the user: P04_01–P04_06 planned (voice setup wizard, README voice modes
+> and cloud privacy warning, distribution without notarization, fast
+> first run, launch kit, platform strategy; D19–D23). Grill rounds 1–2
+> settled D24–D28 (2026-12-30).
+>
+> **P04_01 done 2026-12-30 (✅)** — `S2STCore/VoiceSetup.swift`
+> (`VoiceSetupMode` mapping/gating, `Config.requiresPipelineRestart` now
+> includes `target.voice`), `VoiceWizardView.swift` (`VoiceModeChooser`
+> + 4-step wizard), window `voice-wizard` opened on demand from Settings
+> / popover / onboarding (new onboarding voice step, no auto-open, no
+> flag); 9 locales updated (new English keys), `swift test` 69 passed,
+> app build OK. Live via AX: wizard UI walkthrough (intro, cards, three
+> configure steps, summary, Cancel leaves config untouched) and Apply of
+> all three modes (system / Piper with preview / cloud with live key
+> validation), pipeline restarted each time, original `config.yaml`
+> restored identically. Two fixes found live: `@State` reuse on reopen
+> (`wizardSession` id) and wizard not closing after Apply when not
+> frontmost (`dismissWindow`). Not clicked live: menu-bar popover button
+> (status item in macOS 26 overflow) and the onboarding step (needs a
+> fresh onboarding run).
+>
+> **P04_02 done 2026-12-30 (✅)** — README.md / README.uk.md rewritten
+> (output-modes table with canonical wizard copy + three bullets,
+> honest positioning with the December 2026 comparison table and
+> limitations, download link + Gatekeeper note on the first screen,
+> build-from-source in a developer section), docs/roadmap.md Vision
+> replaced, links/anchors checked, old "no ready-made" claim gone.
+>
+> **P04_03 implemented 2026-12-30 (🔄 tag push + clean-Mac check
+> pending)** — `.github/workflows/ci.yml` and `release.yml` (macos-15
+> arm64; release = tag → ad-hoc build → zip + `.sha256` → **draft**
+> release; tag must match `CFBundleShortVersionString`), `build_app.sh`
+> CI knobs (`DEST`, `OPEN_APP=0`, `SIGN_MODE=adhoc`, failure propagation),
+> `fetch_tinyasr.sh SKIP_MODELS=1`, `CHANGELOG.md` (0.1.0/0.2.0/0.3.0 +
+> bump checklist), version bumped to **0.3.0 (build 3)**, README/uk
+> `.sha256` + after-update notes. Local Release path verified (ad-hoc,
+> no Homebrew deps, spctl rejected as expected). Not done (user gates):
+> push `v0.3.0`, publish the draft release, clean-Mac checklist.
+>
+> **P04_04 done 2026-12-30 (✅, onboarding live pass done)** —
+> `S2STCore/FirstRunPreset.swift` (`fastStart`/`bestQuality`/`cloud`,
+> `needsFirstRunPreset(configURL:)`) + 6 tests (swift test 75 passed);
+> `AppState` applies fast-start when `config.yaml` is missing (validated,
+> saved, logged); onboarding uses the shared `VoiceModeChooser` with a
+> download line per mode, "Далее" confirms the preset, preset-aware
+> components step (TinyASR ~39 MB progress + translation-pack rows;
+> WhisperKit + Piper catalog; cloud → wizard); README/uk updated. Live:
+> fresh-install simulation verified (fast-start written, pipeline started
+> in ~1.6 s with TinyASR + AVSpeech, no "No Piper voice" warning,
+> original config restored); onboarding live pass via a temp-bundle copy:
+> chooser → fast start applied, components step, 39 MB TinyASR download
+> in 11.2 s with progress, Best quality applied (WhisperKit + Piper), back
+> to fast start; Done-close bug fixed (`dismissWindow("onboarding")`).
+> Automatic path ≈ 12.8 s (download + pipeline start) ≪ 60 s; config and
+> models restored.
+>
+> **P04_05 done 2026-12-30 (✅; demo on YouTube, repo metadata applied
+> after the owner's OK)** — `docs/demo/{input-en.wav,output-ru.wav,output-uk.wav,
+> demo.gif,demo.mp4}` (real Piper samples, 12 s GIF, 46 s demo video
+> recorded with `screencapture -v` over a neutral backdrop +
+> pipeline-rendered audio per D27), `docs/social-preview.png` 1280×640,
+> README/uk updated (GIF, video + audio links), `CONTRIBUTING.md`,
+> `SECURITY.md`, `.github/ISSUE_TEMPLATE/*` (bug/feature/platform-
+> request/config), `docs/launch/` (index, Show HN, Product Hunt, Reddit,
+> X, prelaunch checklist, repo metadata). Metadata: `gh repo edit`
+> (description, homepage, 12 topics) and Discussions applied 2026-12-30
+> after the owner's OK; social preview upload remains manual. After
+> posting — record results.
+>
+> **P04_06 done 2026-12-30 (✅, D22)** — decision record only, no code:
+> README.md / README.uk.md limitations now state macOS 15+ / Apple Silicon
+> only, no Windows/Linux, no two-way meetings, no file mode/subtitles yet,
+> link the platform request issue template and this plan; `docs/roadmap.md`
+> repeats the demand gate + order (iOS first, Rust core only after the gate
+> and a CPU latency spike); status_current has the platform demand counter
+> (`requests: 0, stars: 0, checked 2026-12-30`) with monthly re-check
+> commands. No Rust code, no Package.swift targets, no GUI deps added;
+> `swift test` still green (75). Phase 4 complete except owner gates:
+> P04_03 tag push + clean-Mac, P04_04 onboarding live pass, P04_05
+> social-preview upload (manual) and the actual launch posts.
 
 ## Verification snapshot (2026-12-28)
 
@@ -117,6 +199,42 @@ plays to an explicit device without changing system settings.
    in THIRD_PARTY_LICENSES. 54 native + 53 MVP tests green.
 6. Phase 3 (rest) — on demand: model download progress, enhanced
    voices, source-app selection, etc.
+7. **P04_01_voice_setup_wizard** — ✅ done 2026-12-30 (live Apply of all
+   three modes verified):
+   voice/output setup wizard launchable at any time from Settings,
+   popover and onboarding; all three output modes with pluses/minuses
+   and the cloud privacy warning; Apply writes `engine.mode`,
+   `engine.tts`, `target.voice` and restarts a running pipeline.
+8. **P04_02_readme_voice_modes** — ✅ done 2026-12-30:
+   README (en/uk) table of all output modes, "cloud = most convenient,
+   needs a key, not anonymous — all captured audio goes to the cloud";
+   honest positioning vs Sokuji / Hermes Live Translator / Fraze /
+   RTranslator / Luna Translator; limitations; download link first.
+9. **P04_03_distribution_without_notarization** — 🔄 implemented
+   2026-12-30 (D19; tag push + clean-Mac check pending): Apple Developer ID deferred; GitHub Releases via
+   CI on a tag, ad-hoc signing, README Gatekeeper steps
+   (`right-click → Open`, `xattr -dr com.apple.quarantine`), checksum,
+   clean-Mac checklist, CHANGELOG.
+10. **P04_04_fast_first_run** — ✅ done 2026-12-30 (D21; onboarding live
+    pass done: both presets, 39 MB TinyASR download in 11.2 s, Done fix): fast-start
+    preset for new installs (TinyASR + system voice, ~39 MB); WhisperKit
+    + Piper = "Best quality"; sizes and progress in onboarding/wizard.
+11. **P04_05_launch_kit** — ✅ done 2026-12-30 (demo video on YouTube;
+    repo metadata + Discussions applied after owner OK): demo video with sound,
+    GIF, before/after audio samples, social preview, repo metadata,
+    topics, discussions, issue templates, CONTRIBUTING, CHANGELOG,
+    launch drafts (Show HN / Product Hunt / Reddit / awesome lists / X;
+    own words, no posting without the user's explicit approval).
+12. **P04_06_platform_strategy** — ✅ done 2026-12-30 (D22): no Rust
+    rewrite now; macOS-only; demand gate (≥ 300–500 stars + ≥ 5
+    independent Windows/Linux requests) then iOS (Swift) first; Rust
+    core + shells only after the gate and a CPU latency spike.
+    Platform demand counter — requests: 0, stars: 0 (checked
+    2026-12-30). Re-check monthly:
+    `gh repo view nudykw/S2STranslator --json stargazerCount` and
+    `gh issue list --label platform-request --state all`; update this
+    line when the numbers change. README (en/uk) links the platform
+    request template; no code/Package.swift changes were made.
 
 ## Phase state
 
@@ -126,6 +244,7 @@ plays to an explicit device without changing system settings.
 | P01 — Python MVP | ✅ done (P01_01–P01_08), accepted |
 | P02 — native stage | ✅ accepted (P02_01–P02_07) |
 | P03 — improvements | ⏳ on demand (P03_05 ✅, P03_06 ✅, P03_07 ✅, P03_08 ✅) |
+| P04 — product improvement | 🔄 P04_01 ✅, P04_02 ✅, P04_04 ✅, P04_05 ✅, P04_06 ✅; P04_03 — tag pushed (CI release), clean-Mac check pending |
 
 ## Links
 

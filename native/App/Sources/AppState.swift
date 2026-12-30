@@ -87,24 +87,45 @@ final class AppState: ObservableObject {
     @Published var needsOnboarding = false
     @Published var launchAtLogin = SMAppService.mainApp.status == .enabled
 
+    /// Mode to pre-select when the voice setup wizard opens (set by the
+    /// onboarding step so the user continues with the card they picked).
+    var pendingWizardMode: VoiceSetupMode?
+
+    /// Bumped whenever the wizard is opened, so the reused window view
+    /// starts from the intro step with the current mode (SwiftUI keeps
+    /// `@State` of a closed `Window` scene otherwise).
+    @Published var wizardSession = 0
+
     init() {
+        try? AppPaths.ensureDirectories()
+        var initial = Config()
+        var freshInstallURL: URL?
         if let url = try? AppPaths.configURL {
             if let loaded = try? Config.load(from: url) {
-                config = loaded
+                initial = loaded
             } else if let repaired = Config.loadRepairing(from: url) {
                 // Stale voice id for the chosen language (e.g. the language
                 // was switched in Settings): keep the rest of the config.
-                config = repaired
+                initial = repaired
                 try? repaired.save(to: url)
-            } else {
-                config = Config()
             }
-        } else {
-            config = Config()
+            // P04_04 / D26: a fresh install is exactly "no config.yaml".
+            // Apply the fast-start preset (TinyASR + system voice) and write
+            // it; the onboarding chooser can replace it with another preset
+            // and skipping onboarding leaves fast-start in place.
+            if FirstRunPreset.needsFirstRunPreset(configURL: url),
+               let fresh = try? FirstRunPreset.fastStart.config(applyingTo: initial) {
+                initial = fresh
+                freshInstallURL = url
+            }
+        }
+        config = initial
+        if let freshInstallURL {
+            try? initial.save(to: freshInstallURL)
+            Self.log.info("fresh install: applied the fast-start preset (TinyASR + system voice)")
         }
         hasGeminiKey = apiKeyStore.hasKey
         tinyasrModelsPresent = TinyASRSTT.modelsInstalled()
-        try? AppPaths.ensureDirectories()
         refreshPermission()
         refreshApps()
         needsOnboarding = !permissionGranted
@@ -175,22 +196,28 @@ final class AppState: ObservableObject {
 
     private var restartTask: Task<Void, Never>?
 
+    /// Apply a first-run preset confirmed in the onboarding chooser
+    /// (P04_04, D26): validates, persists via the `config` observer and
+    /// restarts a running pipeline when a start-only setting changed.
+    @discardableResult
+    func applyFirstRunPreset(_ preset: FirstRunPreset) -> Bool {
+        do {
+            let next = try preset.config(applyingTo: config)
+            config = next
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     /// Settings that the running Pipeline reads only at start — a change
     /// must restart it, otherwise the old engine keeps running silently
     /// (e.g. switched direct → cascade but still heard Gemini fragments).
+    /// The rule itself lives in `Config.requiresPipelineRestart` so it is
+    /// covered by `swift test` (P04_01).
     static func requiresPipelineRestart(old: Config, new: Config) -> Bool {
-        old.engine.stt != new.engine.stt
-            || old.engine.sttModel != new.engine.sttModel
-            || old.engine.mt != new.engine.mt
-            || old.engine.tts != new.engine.tts
-            || old.engine.mode != new.engine.mode
-            || old.engine.s2sBackend != new.engine.s2sBackend
-            || old.engine.chunkSeconds != new.engine.chunkSeconds
-            || old.source.language != new.source.language
-            || old.source.app != new.source.app
-            || old.target.language != new.target.language
-            || old.audio.captureDevice != new.audio.captureDevice
-            || old.audio.outputDevice != new.audio.outputDevice
+        Config.requiresPipelineRestart(old: old, new: new)
     }
 
     private func schedulePipelineRestart() {
@@ -296,6 +323,12 @@ final class AppState: ObservableObject {
         piperVoiceIDs(for: voice.language).contains(voice.id)
     }
 
+    /// Every Piper voice id found on disk, regardless of language
+    /// (`voices(for:)` with an empty prefix matches all of them).
+    var installedPiperVoiceIDs: Set<String> {
+        Set(piperVoiceIDs(for: ""))
+    }
+
     private func piperOrCreate() throws -> PiperTTS {
         if let piperInstance { return piperInstance }
         let piper = try PiperTTS()
@@ -306,11 +339,16 @@ final class AppState: ObservableObject {
     /// Speak a short sample phrase with the selected voice (Piper or the
     /// system AVSpeech voice of the current target language).
     func previewSelectedVoice() {
+        previewVoice(engine: config.engine.tts, voice: config.target.voice)
+    }
+
+    /// Preview any engine/voice pair (used by the voice setup wizard,
+    /// which edits a draft config and must not touch the live one).
+    func previewVoice(engine: String, voice voiceID: String) {
         guard !previewing else { return }
         previewing = true
         let language = targetVoiceLanguage
-        let voiceID = config.target.voice
-        let engine = config.engine.tts.lowercased()
+        let engine = engine.lowercased()
         Task { @MainActor [weak self] in
             guard let self else { return }
             defer { self.previewing = false }

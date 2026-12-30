@@ -1,0 +1,123 @@
+name: Release
+
+# Pushing a vX.Y.Z tag builds the Release app on an Apple Silicon runner,
+# ad-hoc signs it, zips it, writes a .sha256 and creates a DRAFT GitHub
+# release. Tagging and publishing are explicit user actions (AGENTS.md
+# publishing rule, D25).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15   # Apple Silicon (arm64) — macos-15-intel is the x64 image
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate tag against Info.plist version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' native/App/Info.plist)"
+          BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' native/App/Info.plist)"
+          echo "tag=$TAG plist=$VER build=$BUILD"
+          if [ "$TAG" != "$VER" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match CFBundleShortVersionString $VER" >&2
+            exit 1
+          fi
+
+      - name: Cache Homebrew downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: brew-${{ runner.os }}-${{ hashFiles('.github/workflows/release.yml') }}
+
+      - name: Install build tools
+        run: brew install espeak-ng xcodegen
+
+      - name: Rust toolchain (TinyASR static library)
+        run: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Fetch ONNX Runtime
+        run: ./native/scripts/fetch_onnxruntime.sh
+
+      - name: Fetch TinyASR library (models are not needed for a build)
+        env:
+          SKIP_MODELS: "1"
+        run: ./native/scripts/fetch_tinyasr.sh
+
+      - name: Build Release (ad-hoc signed, not installed)
+        run: |
+          CONFIG=Release DERIVED="$RUNNER_TEMP/dd" OPEN_APP=0 SIGN_MODE=adhoc \
+            DEST="$RUNNER_TEMP/dist/S2STranslator.app" ./native/scripts/build_app.sh
+
+      - name: Inspect the bundle
+        run: |
+          APP="$RUNNER_TEMP/dist/S2STranslator.app"
+          codesign -dv --verbose=2 "$APP" 2>&1
+          codesign --verify --deep --strict "$APP"
+          # Expected on a machine without this build's cdhash: rejected as
+          # unsigned/unidentified — the README documents the Gatekeeper bypass.
+          spctl -a -vv "$APP" 2>&1 || true
+          otool -L "$APP/Contents/MacOS/S2STranslator"
+          test -f "$APP/Contents/Frameworks/libonnxruntime.1.dylib"
+          test -f "$APP/Contents/Frameworks/libespeak-ng.1.dylib"
+          test -d "$APP/Contents/Resources/espeak-ng-data"
+          if otool -L "$APP/Contents/MacOS/S2STranslator" | grep -q "/opt/homebrew"; then
+            echo "unexpected Homebrew library dependency in the app binary" >&2
+            exit 1
+          fi
+
+      - name: Package zip + sha256
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          ditto -c -k --keepParent "$RUNNER_TEMP/dist/S2STranslator.app" "dist/S2STranslator-${VER}.zip"
+          (cd dist && shasum -a 256 "S2STranslator-${VER}.zip" > "S2STranslator-${VER}.zip.sha256")
+          cat "dist/S2STranslator-${VER}.zip.sha256"
+
+      - name: Release notes (CHANGELOG section + install steps)
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          awk -v ver="$VER" '/^## /{ if (index($0, ver)) p=1; else p=0 } p' CHANGELOG.md > "$NOTES" || true
+          if [ ! -s "$NOTES" ]; then
+            echo "S2STranslator ${VER}" > "$NOTES"
+          fi
+          cat >> "$NOTES" <<'TXT'
+
+          ## Install (unsigned build)
+
+          1. Download `S2STranslator-VERSION.zip` and verify it:
+             `shasum -a 256 -c S2STranslator-VERSION.zip.sha256`.
+          2. Unzip and move `S2STranslator.app` to Applications.
+          3. On first launch macOS says the app could not be verified. Bypass
+             Gatekeeper with right-click (Control-click) → **Open** → **Open**, or
+             `xattr -dr com.apple.quarantine /Applications/S2STranslator.app`.
+          4. Grant **Screen Recording & System Audio** permission when asked
+             (two lists on macOS 26).
+          5. After an update, grant the audio permission again — and re-enter the
+             Gemini API key if the app asks (builds are ad-hoc signed, so macOS
+             ties permissions to the exact build).
+          TXT
+          sed -i '' "s/VERSION/${VER}/g" "$NOTES"
+          cat "$NOTES"
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          ls -l dist/
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/S2STranslator-${VER}.zip" \
+            "dist/S2STranslator-${VER}.zip.sha256" \
+            --draft \
+            --title "S2STranslator ${VER}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

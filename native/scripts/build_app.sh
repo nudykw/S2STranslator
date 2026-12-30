@@ -19,24 +19,48 @@
 #   security import s2st.p12 -k ~/Library/Keychains/s2st-signing.keychain-db -P s2st -T /usr/bin/codesign -A
 #   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k s2st ~/Library/Keychains/s2st-signing.keychain-db
 #   security list-keychains -d user -s <existing...> ~/Library/Keychains/s2st-signing.keychain-db
+#
+# Environment overrides (used by CI, D25):
+#   CONFIG=Release      Debug by default
+#   DERIVED=<dir>       xcodebuild derived data (default /tmp/s2st-dd)
+#   DEST=<path.app>     where the bundled app is assembled (default /Applications/S2STranslator.app)
+#   OPEN_APP=0          do not kill a running app / copy to /Applications and do not open it
+#   SIGN_MODE=adhoc     sign ad-hoc (codesign --sign -) instead of the local identity
+#                       (auto = self-signed identity if the keychain exists, else ad-hoc)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KEYCHAIN="$HOME/Library/Keychains/s2st-signing.keychain-db"
 IDENTITY="S2ST Self-Signed"
 DERIVED="${DERIVED:-/tmp/s2st-dd}"
-DEST="/Applications/S2STranslator.app"
+DEST="${DEST:-/Applications/S2STranslator.app}"
+OPEN_APP="${OPEN_APP:-1}"
+SIGN_MODE="${SIGN_MODE:-auto}"
 
 cd "$ROOT/App"
 xcodegen generate >/dev/null
+BUILD_LOG="$(mktemp)"
+set +e
 xcodebuild -project S2STranslator.xcodeproj -scheme S2STranslator \
-  -configuration "${CONFIG:-Debug}" -derivedDataPath "$DERIVED" build 2>&1 \
-  | grep -E "error:|BUILD" || true
+  -configuration "${CONFIG:-Debug}" -derivedDataPath "$DERIVED" build >"$BUILD_LOG" 2>&1
+BUILD_RC=$?
+set -e
+grep -E "error:|BUILD" "$BUILD_LOG" || true
+if [ "$BUILD_RC" -ne 0 ]; then
+  echo "xcodebuild failed (exit $BUILD_RC); last lines:" >&2
+  tail -30 "$BUILD_LOG" >&2
+  rm -f "$BUILD_LOG"
+  exit "$BUILD_RC"
+fi
+rm -f "$BUILD_LOG"
 
 APP="$DERIVED/Build/Products/${CONFIG:-Debug}/S2STranslator.app"
-pkill -f "S2STranslator.app/Contents/MacOS" 2>/dev/null || true
-sleep 1
+if [ "$OPEN_APP" = "1" ]; then
+  pkill -f "S2STranslator.app/Contents/MacOS" 2>/dev/null || true
+  sleep 1
+fi
 rm -rf "$DEST"
+mkdir -p "$(dirname "$DEST")"
 cp -R "$APP" "$DEST"
 
 # Bundle runtime dependencies so the .app works without Homebrew ONNX
@@ -75,13 +99,21 @@ bundle_dependencies() {
 }
 bundle_dependencies "$DEST"
 
-if [ -f "$KEYCHAIN" ]; then
+if [ "$SIGN_MODE" = "adhoc" ]; then
+  codesign --force --deep --sign - "$DEST"
+  codesign --verify --deep --strict "$DEST"
+  echo "signed ad-hoc (release build; permissions are asked again after every update)"
+elif [ -f "$KEYCHAIN" ]; then
   security unlock-keychain -p s2st "$KEYCHAIN"
   codesign --force --deep --sign "$IDENTITY" --keychain "$KEYCHAIN" "$DEST"
   codesign --verify --deep --strict "$DEST"
   echo "signed with $IDENTITY (TCC permission persists across rebuilds)"
 else
-  echo "warning: keychain $KEYCHAIN not found, app stays ad-hoc signed"
+  codesign --force --deep --sign - "$DEST"
+  codesign --verify --deep --strict "$DEST"
+  echo "warning: keychain $KEYCHAIN not found, app signed ad-hoc"
 fi
 
-open "$DEST"
+if [ "$OPEN_APP" = "1" ]; then
+  open "$DEST"
+fi

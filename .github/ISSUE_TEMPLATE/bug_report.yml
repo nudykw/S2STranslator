@@ -1,0 +1,73 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! Please do not paste API keys or private audio.
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "e.g. 15.7 or 26.1"
+    validations:
+      required: true
+  - type: input
+    id: chip
+    attributes:
+      label: Mac model / chip
+      placeholder: "e.g. MacBook Pro M1 Max 32 GB"
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: S2STranslator version
+      placeholder: "e.g. 0.3.0 (build 3) — Settings → About, or the release tag"
+    validations:
+      required: true
+  - type: dropdown
+    id: output_mode
+    attributes:
+      label: Output mode
+      options:
+        - System voice (local)
+        - Piper neural voice (local)
+        - Cloud speech-to-speech (Gemini)
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: source_app
+    attributes:
+      label: Source app / what was playing
+      placeholder: "e.g. Safari (YouTube), Zoom, VLC, all system audio"
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start the app
+        2. Pick app X / target language Y
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Menu-bar → popover error text, or the app log:
+        `log show --info --predicate 'subsystem == "local.s2st.translator"' --last 5m`
+      render: text
+    validations:
+      required: false

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security issue
+    url: https://github.com/nudykw/S2STranslator/security/advisories/new
+    about: Please report security problems privately (see SECURITY.md).
+  - name: Discussions
+    url: https://github.com/nudykw/S2STranslator/discussions
+    about: Questions, ideas and show-and-tell.

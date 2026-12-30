@@ -39,5 +39,12 @@ struct S2STApp: App {
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
+
+        Window(String(localized: "Voice setup wizard"), id: "voice-wizard") {
+            VoiceWizardView(state: state)
+                .id(state.wizardSession)
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
     }
 }

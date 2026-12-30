@@ -38,6 +38,19 @@ Piper voices were verified against `huggingface.co/rhasspy/piper-voices`
 (folders `ru/ru_RU/*` and `uk/uk_UA/*`); exact quality suffixes
 (`medium`/`high`) are checked at download time in M6.
 
+## Output modes — how the translation is voiced (P04_01)
+
+The voice setup wizard (Settings / menu-bar popover / first-run onboarding)
+presents the three output modes that exist in the product; the English
+values of the wizard keys in `native/App/Resources/Localizable.xcstrings`
+are the canonical copy (D24).
+
+| Mode | Config | Pluses | Minuses | Privacy |
+|---|---|---|---|---|
+| System voice | cascade, `engine.tts: avspeech` | nothing to download, no key, no network, low CPU/RAM | compact quality unless Enhanced/Premium voices are added in System Settings; fewer voices; more robotic | local — audio never leaves the Mac |
+| Piper neural voice | cascade, `engine.tts: piper` + downloaded voice | more natural than compact system voices, offline, speed adapted to the phrase, preview | ~63 MB per voice, a matching voice must be downloaded, a bit more CPU/RAM | local — audio never leaves the Mac |
+| Cloud speech-to-speech | `engine.mode: direct` (Gemini Live Translate) | most convenient — nothing to choose or download, natural voice-to-voice, free tier needs no card | Gemini API key required, internet, free-tier limits; no transcript control; no offline | **not anonymous** — everything the app captures (all audio) is sent to Google's cloud |
+
 ## Direct speech-to-speech (P03_07, additional capability)
 
 Cascade stays the default. Direct S2ST (audio → audio, no intermediate

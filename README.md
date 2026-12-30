@@ -2,22 +2,54 @@
 
 🇺🇦 [Українська версія](README.uk.md)
 
-A menu-bar app for macOS (Apple Silicon) that translates the audio of any
-app into another language and **speaks the translation out loud** — in
-real time, on-device, with no cloud API keys.
+A native macOS (Apple Silicon) menu-bar app that takes the audio of any app,
+translates it on-device and **speaks the translation out loud** — in real
+time, without a virtual audio driver and without a mandatory cloud key.
+
+**[⬇ Download for macOS (Apple Silicon)](https://github.com/nudykw/S2STranslator/releases/latest)**
+
+▶ **[Watch the 46 s demo on YouTube](https://youtu.be/nFNmHwBXet0)**
 
 You watch a YouTube video, a lecture, a Zoom call — S2STranslator hears
 it, understands the language, translates it, and a voice reads it to
 you, a couple of seconds behind the original. The original stays muted
 by default, so you never hear both at once.
 
-## Why this exists
+<img src="docs/demo/demo.gif" width="560" alt="S2STranslator: menu-bar popover, settings and first-run onboarding">
 
-On 26 December 2026 I surveyed what already exists for macOS: there was
-**no ready-made open-source tool** that takes the audio of any app and
-speaks a translation. There were subtitles (text only) and cloud
-dubbing (Gemini, API key required). S2STranslator is the missing piece:
-capture → voice recognition → translation → voice, entirely locally.
+> **First launch note.** Release builds are not Developer-ID signed yet,
+> so macOS will say it "could not verify" the app. Get past Gatekeeper
+> one of two ways: right-click (Control-click) the app → **Open** →
+> **Open**, or after moving it to Applications run
+> `xattr -dr com.apple.quarantine /Applications/S2STranslator.app`.
+> A release ships `S2STranslator-<version>.zip` together with its
+> `.sha256`; verify the download with
+> `shasum -a 256 -c S2STranslator-<version>.zip.sha256`.
+> After an update, grant the audio permission again — and re-enter the
+> Gemini API key if the app asks (builds are ad-hoc signed, so macOS
+> ties permissions to the exact build).
+
+## How the translation is voiced — output modes
+
+Every way S2STranslator can voice a translation, with the trade-offs
+stated plainly (the same wording as the in-app **Voice setup wizard**):
+
+| Mode | How it works | Pluses | Minuses | Privacy |
+|---|---|---|---|---|
+| **System voice** (local) | macOS built-in AVSpeech voices; works immediately. Download: nothing (macOS built-in). | Pluses: nothing to download, no key, no network, low CPU/RAM. | Minuses: compact quality unless Enhanced/Premium voices are added in System Settings; fewer voices; more robotic. | Privacy: local — audio never leaves the Mac. |
+| **Piper neural voice** (local) | Local neural TTS (Piper ONNX + espeak-ng bundled); voices download in-app. Download: ~63 MB per Piper voice. | Pluses: more natural than compact system voices, offline, speed adapted to the phrase, preview. | Minuses: ~63 MB per voice, a matching voice must be downloaded, a bit more CPU/RAM. | Privacy: local — audio never leaves the Mac. |
+| **Cloud speech-to-speech** (Gemini) | Gemini Live Translate: speech in → translated speech out. Download: nothing — an API key is all you need. | Pluses: most convenient — nothing to choose or download, natural voice-to-voice, free tier needs no card. | Minuses: Gemini API key required, internet, free-tier limits; no transcript control; no offline. | Privacy: **NOT anonymous** — everything the app captures (all audio) is sent to Google's cloud. |
+
+* **Local-first by default.** The default is the cascade — on-device
+  speech recognition → on-device Apple Translation → local voice — with
+  no cloud key required.
+* **The cloud voice is the most convenient** way to start, **but it
+  needs an API key and is not anonymous — everything the app hears is
+  sent to the cloud** (Google, for Gemini Live Translate).
+* You can switch the mode at any time from the **Voice setup wizard**
+  (Settings, the menu-bar popover, or the first-run onboarding) or from
+  Settings; changing the mode restarts the pipeline with the new
+  configuration.
 
 ## What it can do
 
@@ -37,29 +69,54 @@ capture → voice recognition → translation → voice, entirely locally.
   Target language **Auto** follows your system language when its pack
   is installed (otherwise Russian, then Ukrainian); manually you can
   pick any language with a translation pack and a voice.
-- **Speaks the translation.** Two voice engines: Piper (neural voices,
-  like the ones used in the Python MVP) or the system AVSpeech voices.
-  Piper voices are downloaded from inside the app (Settings → Languages →
-  Voice → the catalog of huggingface.co/rhasspy/piper-voices with progress,
-  a language filter — by default the translation language, or all 193 voices
-  at once — and a **Listen** button to hear the selected voice before using
-  it); system voices are installed in macOS Spoken Content.
-  Auto-speed adapts the voice to the length of each phrase so it keeps
-  up with the original.
+- **Speaks the translation.** Three output modes — system voice, Piper
+  neural voices (193-voice catalog downloaded from inside the app, with
+  preview and auto-speed), or opt-in cloud speech-to-speech: see
+  [How the translation is voiced](#how-the-translation-is-voiced--output-modes).
+- **Fast first run.** A fresh install starts with the **Fast start**
+  preset — the ~39 MB TinyASR `en-ru-uk` pack plus the system voice (no
+  account, no key) — so you hear a translation within about a minute;
+  **Best quality** (WhisperKit + a Piper voice) is a one-click upgrade in
+  onboarding or later in Settings. The first-run chooser also offers the
+  cloud mode via the wizard.
+- **Voice setup wizard.** Opened at any time from Settings or the
+  menu-bar popover: describes each output mode with its pluses, minuses
+  and privacy terms, lets you configure and preview the chosen one, and
+  applies it to the running pipeline.
 - **Mixer.** Sliders for master / source / translation gain. The
   original is muted by default (`source: 0.0`); raise it only if you
   want to hear both.
 - **Local-first, nothing bundled.** Models, translation packs and
   voices download from inside the app on first use; the app ships code
   only. No Python, no Ollama, no mandatory cloud keys.
-- **Optional direct speech-to-speech (cloud).** Switch the mode to
-  direct voice-to-voice (Gemini Live Translate, free tier): speech in,
-  translated speech out — no transcript. Off by default; the API key
-  lives only in the Keychain, and the Settings page walks you through
-  getting it and validating it. The local cascade stays the default.
 - **Runs in 9 UI languages** (en, uk, ru, de, fr, es, pt, zh-Hans, ja),
   optional launch at login, onboarding that walks through permissions
   with deep-links into System Settings.
+
+## How it compares (December 2026)
+
+| Tool | Platforms | Local? | Notes |
+|---|---|---|---|
+| Sokuji (AGPL-3.0) | Windows, macOS, Linux, Chrome/Edge | yes (WASM/WebGPU local inference) + 8 cloud providers | two-way meetings; 44 ASR + 75 MT + 137 TTS local models; sends analytics to PostHog per its README |
+| Hermes Live Translator | macOS (Apple Silicon), Windows, Linux | hybrid: MLX/Qwen3.5-4B local, or cloud | 201 languages, voice cloning, meetings |
+| Fraze | macOS, Windows | on-device | commercial: 30 free minutes, then $29.99 / $2.99 a month |
+| RTranslator | Android | mostly (one closed library in 2.x) | phone app, needs ~6 GB RAM |
+| Luna Translator (community) | Web, iOS, macOS, Android (Apache-2.0) | BYOK cloud (OpenAI/Gemini/Luna) | the official app is commercial |
+
+What S2STranslator brings that the others do not combine: a native
+SwiftUI menu-bar app; per-app capture through Core Audio Taps without a
+virtual audio driver; offline Apple Translation; local system voice and
+Piper voices; the TinyASR `en-ru-uk` pack; 1.5–3 s latency on Apple
+Silicon; no Python, no mandatory cloud keys.
+
+What it does **not** do: macOS 15+ on Apple Silicon only (no Windows,
+no Linux); no two-way meeting interpretation; file mode and subtitles
+are not implemented yet (they are on the [roadmap](docs/roadmap.md) as
+on-demand plans). Windows/Linux is not planned at this stage: a
+[platform request issue](https://github.com/nudykw/S2STranslator/issues/new?template=platform_request.yml) is counted against a demand gate
+(≥ 300–500 GitHub stars and ≥ 5 independent requests; iOS/iPadOS in
+Swift comes first if the gate opens, a Rust core only after a CPU
+latency spike — see the [platform strategy](plans/P04_06_platform_strategy.md)).
 
 ## Screenshots
 
@@ -75,7 +132,19 @@ First-run onboarding:
 
 <img src="docs/screenshots/onboarding.en.png" width="520" alt="Onboarding window: what the app needs to get started">
 
-## Install
+Demo video (46 s, with sound): [YouTube](https://youtu.be/nFNmHwBXet0) ·
+[docs/demo/demo.mp4](docs/demo/demo.mp4) —
+English speech plays, the menu-bar popover transcribes and translates it
+live on-device (TinyASR → Apple Translation → Piper), then the voice
+setup wizard and Settings are shown. The audio track is rendered by the
+same pipeline (`s2st say --engine piper`), not recorded from the speakers.
+
+Before/after audio samples (the same phrase: English source →
+Russian/Ukrainian voice): [input-en.wav](docs/demo/input-en.wav) →
+[output-ru.wav](docs/demo/output-ru.wav) ·
+[output-uk.wav](docs/demo/output-uk.wav).
+
+## Build from source (developers)
 
 Requires macOS 15+, Apple Silicon, and Xcode. Install Xcode from the
 Mac App Store (free, Apple ID required) or with Homebrew:
@@ -108,10 +177,10 @@ Config lives at
 `~/Library/Application Support/S2STranslator/config.yaml` and is edited
 from the app's Settings.
 
-## Built with AI agents
+## How this was built
 
 S2STranslator was designed and implemented with AI coding agents, and the
-repository is structured so other AI agents can maintain it: `AGENTS.md`
+repository is structured so other agents can maintain it: `AGENTS.md`
 holds the working rules, `plans/` holds phase/task plans with decision
 logs, and `.pi/skills/` holds area-specific skills. Human review stays
 in the loop for decisions and live acceptance.

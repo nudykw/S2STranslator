@@ -15,6 +15,15 @@ spoken voice. First read this file, `plans/status_current.md` and
   and P03_08 (TinyASR alternative STT, `engine.stt: tinyasr`) are done
   and verified live; details in `plans/status_current.md` and
   `.pi/skills/s2st-native/SKILL.md`.
+- **Phase 4 (product improvement) implemented 2026-12-30 (v0.3.0):**
+  `plans/P04_phase_productization.md` — P04_01 voice setup wizard ✅,
+  P04_02 README voice modes + cloud privacy ✅, P04_04 fast first run
+  (TinyASR + system voice preset) ✅, P04_05 launch kit (demo video on
+  YouTube, repo metadata, templates, launch drafts) ✅, P04_06 platform
+  strategy ✅; P04_03 distribution without notarization: CI workflows,
+  CHANGELOG, ad-hoc signing, 0.3.0 bump done — clean-Mac check pending.
+  Decisions D19–D28 in `plans/0000_main.md`; details and live-check
+  records in `plans/status_current.md`.
 - Work strictly by the plans in `plans/` (same scheme as ai-gateway).
   Start with the first unfinished plan from `plans/status_current.md`
   (alphabetical order = execution order) and mark completed work

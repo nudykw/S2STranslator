@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+    tags-ignore: ['v*']
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: macos-15   # Apple Silicon (arm64) — macos-15-intel is the x64 image
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Homebrew downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: brew-${{ runner.os }}-${{ hashFiles('.github/workflows/ci.yml') }}
+
+      - name: Cache Cargo (TinyASR static library)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-${{ runner.os }}-${{ hashFiles('native/scripts/fetch_tinyasr.sh') }}
+
+      - name: Install build tools
+        run: brew install espeak-ng xcodegen
+
+      - name: Rust toolchain (TinyASR static library)
+        run: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Fetch ONNX Runtime
+        run: ./native/scripts/fetch_onnxruntime.sh
+
+      - name: Fetch TinyASR library (models are not needed for a build)
+        env:
+          SKIP_MODELS: "1"
+        run: ./native/scripts/fetch_tinyasr.sh
+
+      - name: swift test
+        working-directory: native
+        run: swift test
+
+      - name: Unsigned Release build of the app (ad-hoc signed, not installed)
+        run: |
+          CONFIG=Release DERIVED="$RUNNER_TEMP/dd" OPEN_APP=0 SIGN_MODE=adhoc \
+            DEST="$RUNNER_TEMP/dist/S2STranslator.app" ./native/scripts/build_app.sh
+          codesign -dv --verbose=2 "$RUNNER_TEMP/dist/S2STranslator.app" 2>&1 | head -20
+          if otool -L "$RUNNER_TEMP/dist/S2STranslator.app/Contents/MacOS/S2STranslator" | grep -q "/opt/homebrew"; then
+            echo "unexpected Homebrew library dependency in the app binary" >&2
+            otool -L "$RUNNER_TEMP/dist/S2STranslator.app/Contents/MacOS/S2STranslator" >&2
+            exit 1
+          fi
