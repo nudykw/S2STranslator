@@ -9,7 +9,7 @@
 
 **[⬇ Завантажити для macOS (Apple Silicon)](https://github.com/nudykw/S2STranslator/releases/latest)**
 
-▶ **[Дивитись демо (46 с) на YouTube](https://youtu.be/nFNmHwBXet0)**
+▶ **[Дивитись демо (46 с) на YouTube](https://youtu.be/KyoedkkuXUk)**
 
 Ви дивитесь YouTube-відео, лекцію чи Zoom-дзвінок — S2STranslator
 чує його, розуміє мову, перекладає, і голос читає переклад за
@@ -140,7 +140,7 @@ iOS/iPadOS на Swift, а Rust-ядро лише після CPU-заміру з�
 
 <img src="docs/screenshots/onboarding.uk.png" width="520" alt="Онбординг: що потрібно для старту">
 
-Демо-відео (46 с, зі звуком): [YouTube](https://youtu.be/nFNmHwBXet0) ·
+Демо-відео (46 с, зі звуком): [YouTube](https://youtu.be/KyoedkkuXUk) ·
 [docs/demo/demo.mp4](docs/demo/demo.mp4) —
 лунає англійська мова, попап у рядку меню розпізнає й перекладає її
 наживо на пристрої (TinyASR → Apple Translation → Piper), далі

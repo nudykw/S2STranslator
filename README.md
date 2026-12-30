@@ -8,7 +8,7 @@ time, without a virtual audio driver and without a mandatory cloud key.
 
 **[⬇ Download for macOS (Apple Silicon)](https://github.com/nudykw/S2STranslator/releases/latest)**
 
-▶ **[Watch the 46 s demo on YouTube](https://youtu.be/nFNmHwBXet0)**
+▶ **[Watch the 46 s demo on YouTube](https://youtu.be/KyoedkkuXUk)**
 
 You watch a YouTube video, a lecture, a Zoom call — S2STranslator hears
 it, understands the language, translates it, and a voice reads it to
@@ -132,7 +132,7 @@ First-run onboarding:
 
 <img src="docs/screenshots/onboarding.en.png" width="520" alt="Onboarding window: what the app needs to get started">
 
-Demo video (46 s, with sound): [YouTube](https://youtu.be/nFNmHwBXet0) ·
+Demo video (46 s, with sound): [YouTube](https://youtu.be/KyoedkkuXUk) ·
 [docs/demo/demo.mp4](docs/demo/demo.mp4) —
 English speech plays, the menu-bar popover transcribes and translates it
 live on-device (TinyASR → Apple Translation → Piper), then the voice

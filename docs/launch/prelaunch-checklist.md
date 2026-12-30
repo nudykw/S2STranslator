@@ -24,6 +24,6 @@ Run before posting anywhere (owner does the live parts).
       platform request) and the security link works.
 - [x] Demo video recorded (silent screen capture + pipeline-rendered audio,
       D27): `docs/demo/demo.mp4`, uploaded to YouTube (Unlisted):
-      https://youtu.be/nFNmHwBXet0, linked from README; GIF and audio samples present.
+      https://youtu.be/KyoedkkuXUk, linked from README; GIF and audio samples present.
 - [ ] No secrets or private recordings in the repository; `git status`
       clean; no `*.p12`/`*.pem`/keychain files committed.

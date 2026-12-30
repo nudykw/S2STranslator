@@ -131,7 +131,7 @@ release):
   the three Russian phrases rendered by the pipeline (`s2st say
   --engine piper`), placed at the log timestamps of the live run
   (D27, no system-audio recording). Linked from README/README.uk; uploaded
-  to YouTube as Unlisted: https://youtu.be/nFNmHwBXet0.
+  to YouTube as Unlisted: https://youtu.be/KyoedkkuXUk.
 - [x] README.md / README.uk.md: demo GIF at the top, before/after audio
   sample links in Screenshots; the placeholder line was replaced
   (existing screenshots kept).
