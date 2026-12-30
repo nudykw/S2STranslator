@@ -5,8 +5,8 @@ below — via `gh repo edit`, and Discussions (`hasDiscussionsEnabled:
 true`) via the GraphQL `updateRepository` mutation. Verified with
 `gh repo view --json description,homepageUrl,repositoryTopics,hasDiscussionsEnabled`.
 
-**Still manual:** Settings → General → Social preview → upload
-`docs/social-preview.png` (GitHub has no API for the social preview).
+**Social preview:** uploaded by the owner 2026-12-30 (Settings → General →
+Social preview — no GitHub API for it).
 
 Original commands kept for reference:
 

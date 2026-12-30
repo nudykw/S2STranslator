@@ -177,6 +177,19 @@ Homebrew, no keychain identity, not the build machine):
 * After the user approves publishing: download the release from GitHub
   in a fresh browser profile and follow the README verbatim.
 
+### DMG asset added 2026-12-30 (after the first release)
+
+`release.yml` now also builds `S2STranslator-<ver>.dmg` (`hdiutil create
+-srcfolder <staging with S2STranslator.app + Applications symlink>
+-format UDZO -fs HFS+`, then `hdiutil verify`) and its `.sha256`, and
+attaches both to the draft release; the release-notes install block and
+README/README.uk mention the dmg (drag to Applications) next to the zip.
+Backfilled for the already-published v0.3.0: downloaded the published
+zip → verified its `.sha256` → built the same dmg locally (32 MB,
+`hdiutil verify` VALID, `shasum` `dae1cd1f…`) → uploaded
+`S2STranslator-0.3.0.dmg` + `.dmg.sha256` to the release. `hdiutil`
+prints deprecation warnings on macOS 26 but keeps working.
+
 ### Local Release-path check recorded 2026-12-30
 
 Ran the CI branch of the script on this Mac:

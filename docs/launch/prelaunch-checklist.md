@@ -17,9 +17,8 @@ Run before posting anywhere (owner does the live parts).
 - [ ] README (EN/UK) links resolve: download, Gatekeeper, demo GIF, audio
       samples, screenshots, comparison table.
 - [x] Repository metadata applied (`repo-metadata.md`): description,
-      homepage, 12 topics and Discussions are set (2026-12-30); upload
-      `docs/social-preview.png` in Settings → General → Social preview
-      (manual, no API).
+      homepage, 12 topics and Discussions are set (2026-12-30); the social
+      preview image was uploaded by the owner (2026-12-30).
 - [ ] Issue templates render in the new-issue chooser (bug / feature /
       platform request) and the security link works.
 - [x] Demo video recorded (silent screen capture + pipeline-rendered audio,

@@ -22,9 +22,10 @@ by default, so you never hear both at once.
 > one of two ways: right-click (Control-click) the app → **Open** →
 > **Open**, or after moving it to Applications run
 > `xattr -dr com.apple.quarantine /Applications/S2STranslator.app`.
-> A release ships `S2STranslator-<version>.zip` together with its
+> A release ships `S2STranslator-<version>.dmg` (open it and drag the app
+> to Applications) as well as `S2STranslator-<version>.zip`, each with a
 > `.sha256`; verify the download with
-> `shasum -a 256 -c S2STranslator-<version>.zip.sha256`.
+> `shasum -a 256 -c S2STranslator-<version>.dmg.sha256` (or `.zip.sha256`).
 > After an update, grant the audio permission again — and re-enter the
 > Gemini API key if the app asks (builds are ad-hoc signed, so macOS
 > ties permissions to the exact build).

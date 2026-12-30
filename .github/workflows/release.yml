@@ -84,13 +84,23 @@ jobs:
             exit 1
           fi
 
-      - name: Package zip + sha256
+      - name: Package zip + dmg + sha256
         run: |
           VER="${GITHUB_REF_NAME#v}"
           mkdir -p dist
           ditto -c -k --keepParent "$RUNNER_TEMP/dist/S2STranslator.app" "dist/S2STranslator-${VER}.zip"
           (cd dist && shasum -a 256 "S2STranslator-${VER}.zip" > "S2STranslator-${VER}.zip.sha256")
-          cat "dist/S2STranslator-${VER}.zip.sha256"
+
+          # dmg with the usual drag-to-Applications symlink (hdiutil is built in)
+          STAGE="$RUNNER_TEMP/dmg"
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          cp -R "$RUNNER_TEMP/dist/S2STranslator.app" "$STAGE/S2STranslator.app"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "S2STranslator" -srcfolder "$STAGE" -ov \
+            -format UDZO -fs HFS+ "dist/S2STranslator-${VER}.dmg"
+          hdiutil verify "dist/S2STranslator-${VER}.dmg"
+          (cd dist && shasum -a 256 "S2STranslator-${VER}.dmg" > "S2STranslator-${VER}.dmg.sha256")
+          cat "dist/S2STranslator-${VER}.zip.sha256" "dist/S2STranslator-${VER}.dmg.sha256"
 
       - name: Release notes (CHANGELOG section + install steps)
         run: |
@@ -104,9 +114,10 @@ jobs:
 
           ## Install (unsigned build)
 
-          1. Download `S2STranslator-VERSION.zip` and verify it:
-             `shasum -a 256 -c S2STranslator-VERSION.zip.sha256`.
-          2. Unzip and move `S2STranslator.app` to Applications.
+          1. Download `S2STranslator-VERSION.dmg` (drag the app to Applications)
+             or `S2STranslator-VERSION.zip`, and verify it:
+             `shasum -a 256 -c S2STranslator-VERSION.dmg.sha256` (or `.zip.sha256`).
+          2. Open the dmg and drag `S2STranslator.app` to Applications (or unzip).
           3. On first launch macOS says the app could not be verified. Bypass
              Gatekeeper with right-click (Control-click) → **Open** → **Open**, or
              `xattr -dr com.apple.quarantine /Applications/S2STranslator.app`.
@@ -128,6 +139,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             "dist/S2STranslator-${VER}.zip" \
             "dist/S2STranslator-${VER}.zip.sha256" \
+            "dist/S2STranslator-${VER}.dmg" \
+            "dist/S2STranslator-${VER}.dmg.sha256" \
             --draft \
             --title "S2STranslator ${VER}" \
             --notes-file "$RUNNER_TEMP/release-notes.md"

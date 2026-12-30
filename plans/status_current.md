@@ -88,8 +88,9 @@
 > social-preview upload (manual) and the actual launch posts.
 
 > **Release 2026-12-30:** `v0.3.0` tag pushed and the GitHub Release
-> **published** (assets `S2STranslator-0.3.0.zip`, `.sha256`;
-> `releases/latest` → v0.3.0). Workflow fixes found on the way: select
+> **published** (assets `S2STranslator-0.3.0.zip` / `.dmg` + `.sha256`;
+> `releases/latest` → v0.3.0). Social preview uploaded by the owner;
+> `release.yml` now also builds a dmg for future tags. Workflow fixes found on the way: select
 > Xcode 26 on the runner (default 16.4 SDK lacks the macOS 26 Translation
 > APIs); `PiperTests` now `.enabled(if:)` the gitignored `mvp/voices`
 > dir so `ci.yml` passes on a fresh checkout. Remaining P04_03 item: the
