@@ -18,7 +18,7 @@ differentiator is "simple native macOS", not "first of its kind".
 | P01 | [Phase 1: Python MVP](../plans/P01_phase_python_mvp.md) | End-to-end translation via BlackHole | English video → Piper voice translation heard; latency measured |
 | P02 | [Phase 2: Native](../plans/P02_phase_native.md) | Swift menu-bar app without Python/Ollama | Same acceptance as P01, plus per-app capture |
 | P03 | [Phase 3: Improvements](../plans/P03_phase_improvements.md) | On demand: per-app without BlackHole, voice cloning, files, subtitles, direct speech-to-speech (P03_07, additional, local-first) | — |
-| P04 | [Phase 4: Product improvement](../plans/P04_phase_productization.md) | Voice setup wizard, README voice modes + cloud privacy, distribution without notarization, fast first run, launch kit, platform strategy (2026-12-30) | 🔄 P04_01, P04_02, P04_06 done; P04_03/04/05 pending owner gates |
+| P04 | [Phase 4: Product improvement](../plans/P04_phase_productization.md) | Voice setup wizard, README voice modes + cloud privacy, distribution without notarization, fast first run, launch kit, platform strategy (2026-12-30) | 🔄 P04_01, P04_02, P04_04, P04_05, P04_06 done; P04_03 — v0.3.0 published, clean-Mac check pending |
 
 Phase numbers match the plan prefixes in `plans/` (`P{NN}_…`): alphabetical
 file order equals execution order.

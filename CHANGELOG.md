@@ -6,7 +6,7 @@ GitHub Release notes — `.github/workflows/release.yml` extracts it).
 
 ## [Unreleased]
 
-## [0.3.0] — unreleased (target: first CI-built release)
+## [0.3.0] — 2026-12-30
 
 ### Added
 

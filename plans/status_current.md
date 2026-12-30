@@ -87,6 +87,16 @@
 > P04_03 tag push + clean-Mac, P04_04 onboarding live pass, P04_05
 > social-preview upload (manual) and the actual launch posts.
 
+> **Release 2026-12-30:** `v0.3.0` tag pushed and the GitHub Release
+> **published** (assets `S2STranslator-0.3.0.zip`, `.sha256`;
+> `releases/latest` → v0.3.0). Workflow fixes found on the way: select
+> Xcode 26 on the runner (default 16.4 SDK lacks the macOS 26 Translation
+> APIs); `PiperTests` now `.enabled(if:)` the gitignored `mvp/voices`
+> dir so `ci.yml` passes on a fresh checkout. Remaining P04_03 item: the
+> clean-Mac checklist. `demo.mp4` re-muxed with two separate audio tracks
+> (ru default / en original); the YouTube upload still has the old mixed
+> track.
+
 ## Verification snapshot (2026-12-28)
 
 ### Python MVP (Phase 1)
@@ -211,7 +221,7 @@ plays to an explicit device without changing system settings.
    honest positioning vs Sokuji / Hermes Live Translator / Fraze /
    RTranslator / Luna Translator; limitations; download link first.
 9. **P04_03_distribution_without_notarization** — 🔄 implemented
-   2026-12-30 (D19; tag push + clean-Mac check pending): Apple Developer ID deferred; GitHub Releases via
+   2026-12-30 (D19; v0.3.0 published 2026-12-30, clean-Mac check pending): Apple Developer ID deferred; GitHub Releases via
    CI on a tag, ad-hoc signing, README Gatekeeper steps
    (`right-click → Open`, `xattr -dr com.apple.quarantine`), checksum,
    clean-Mac checklist, CHANGELOG.
@@ -244,7 +254,7 @@ plays to an explicit device without changing system settings.
 | P01 — Python MVP | ✅ done (P01_01–P01_08), accepted |
 | P02 — native stage | ✅ accepted (P02_01–P02_07) |
 | P03 — improvements | ⏳ on demand (P03_05 ✅, P03_06 ✅, P03_07 ✅, P03_08 ✅) |
-| P04 — product improvement | 🔄 P04_01 ✅, P04_02 ✅, P04_04 ✅, P04_05 ✅, P04_06 ✅; P04_03 — tag pushed (CI release), clean-Mac check pending |
+| P04 — product improvement | 🔄 P04_01 ✅, P04_02 ✅, P04_04 ✅, P04_05 ✅, P04_06 ✅; P04_03 🔄 — v0.3.0 published (CI-built zip + sha256), clean-Mac check pending |
 
 ## Links
 

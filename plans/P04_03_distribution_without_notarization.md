@@ -1,10 +1,12 @@
 # P04_03: Distribution without Apple Developer ID (notarization deferred)
 
-> **Status: 🔄 implemented 2026-12-30 — first tag push + clean-Mac check
-> pending (D19, D25).** Workflows, CI-friendly build script, CHANGELOG,
-> 0.3.0 version bump and README Gatekeeper/checksum text are done and the
-> Release path was verified locally; pushing the `v0.3.0` tag and the
-> clean-Mac checklist are user gates — nothing was pushed or released.
+> **Status: 🔄 mostly done 2026-12-30 — only the clean-Mac checklist is
+> left (needs a clean macOS machine).** `v0.3.0` tag pushed; the CI
+> release workflow built the app on a macOS arm64 runner (after selecting
+> Xcode 26 — the default 16.4 SDK lacked the macOS 26 Translation APIs),
+> ad-hoc signed, zipped and created the draft; the owner published it:
+> `S2STranslator-0.3.0.zip` + `.sha256` are live on GitHub Releases and
+> `releases/latest` points to v0.3.0.
 
 ## Goal
 
@@ -199,6 +201,27 @@ CONFIG=Release DERIVED=/tmp/s2st-dd-rel OPEN_APP=0 SIGN_MODE=adhoc \
 Still pending (user gates, D25): pushing the `v0.3.0` tag so the
 workflow runs for the first time, reviewing/publishing the draft
 release, and the clean-Mac checklist.
+
+### Release record 2026-12-30
+
+* Tag `v0.3.0` pushed (master + tag). First run of `release.yml` failed
+  to compile (`TranslationSession` init needs the macOS 26 SDK; the
+  `macos-15` runner default is Xcode 16.4). Added a "Select Xcode 26"
+  step (`/Applications/Xcode_26*.app`) to both workflows; the tag was
+  moved to that commit (no release existed yet). One rerun failed on
+  GitHub runner capacity ("job was not acquired by Runner"); the next
+  run succeeded in 4m33s.
+* Draft release **S2STranslator 0.3.0** reviewed and **published**
+  2026-12-30 14:04 UTC: assets `S2STranslator-0.3.0.zip` and
+  `S2STranslator-0.3.0.zip.sha256`; `releases/latest` →
+  `releases/tag/v0.3.0`.
+* `ci.yml` (push/PR) failed on the fresh checkout in `PiperTests` — the
+  ru/uk voice files under `mvp/voices` are gitignored local assets, so
+  the two Piper tests now use `.enabled(if: voicesDir exists)` and skip
+  there; `swift test` locally 75 passed.
+
+Still open in this plan: the clean-Mac checklist (needs a clean macOS
+machine + the published release).
 
 ## Acceptance criteria
 

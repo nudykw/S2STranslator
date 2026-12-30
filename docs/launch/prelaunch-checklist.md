@@ -2,8 +2,8 @@
 
 Run before posting anywhere (owner does the live parts).
 
-- [ ] `v0.3.0` tag pushed (owner's explicit action) and the release
-      workflow green; draft release reviewed and published.
+- [x] `v0.3.0` tag pushed (2026-12-30), release workflow green (after
+      selecting Xcode 26), draft release reviewed and **published**.
 - [ ] Download the published zip on a clean Mac (no Xcode, no Homebrew):
       unzip → Gatekeeper bypass per README → app launches, menu-bar icon
       appears, onboarding runs, permissions granted, first translation
