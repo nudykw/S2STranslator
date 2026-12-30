@@ -136,8 +136,11 @@ Demo video (46 s, with sound): [YouTube](https://youtu.be/nFNmHwBXet0) ·
 [docs/demo/demo.mp4](docs/demo/demo.mp4) —
 English speech plays, the menu-bar popover transcribes and translates it
 live on-device (TinyASR → Apple Translation → Piper), then the voice
-setup wizard and Settings are shown. The audio track is rendered by the
-same pipeline (`s2st say --engine piper`), not recorded from the speakers.
+setup wizard and Settings are shown. The mp4 carries **two separate audio
+tracks** (no mixing): *Russian (translated voice)* as the default and
+*English (original)*; both are rendered by the same pipeline (`s2st say
+--engine piper`, macOS `say` for the source), not recorded from the
+speakers.
 
 Before/after audio samples (the same phrase: English source →
 Russian/Ukrainian voice): [input-en.wav](docs/demo/input-en.wav) →

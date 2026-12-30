@@ -37,9 +37,12 @@ cascade mode.
 Notes (so the demo is not taken for more than it is):
 • The demo source is a synthesized English voice (macOS `say`), not a
   YouTube video.
-• The audio track is rendered by the same TTS pipeline
-  (`s2st say --engine piper`), not recorded from the speakers — the app
-  mutes the original and plays the translation.
+• The mp4 carries two separate audio tracks (not mixed): the Russian
+  translated voice (default) and the English original; both are rendered
+  by the same pipeline (`s2st say --engine piper`; source via macOS
+  `say`), not recorded from the speakers — the app mutes the original
+  and plays the translation. NOTE: the YouTube upload from 2026-12-30 was
+  made before the tracks were split (it has the old mixed single track).
 • Speech recognition is real and live: TinyASR occasionally mis-hears a word
   (e.g. "Russianism").
 • Not shown: WhisperKit ("Best quality" STT), the cloud direct mode, and

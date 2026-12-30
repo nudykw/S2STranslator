@@ -12,6 +12,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Select Xcode 26 (runner default 16.4 has the older Translation SDK)
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$XCODE" ]; then
+            sudo xcode-select -s "$XCODE"
+          else
+            echo "warning: no Xcode 26 bundle found, using the default toolchain"
+          fi
+          xcodebuild -version
+
       - name: Cache Homebrew downloads
         uses: actions/cache@v4
         with:
